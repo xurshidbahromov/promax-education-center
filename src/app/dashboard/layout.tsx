@@ -36,6 +36,12 @@ import { motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import SidebarBetaWidget from "@/components/ui/SidebarBetaWidget";
 import { Background } from "@/components/Background";
+import {
+  fetchShopItemsCached,
+  fetchPublishedTestsCached,
+  fetchSubjectsCached,
+  fetchStudentResultsCached,
+} from "@/hooks/useDashboardData";
 
 export default function DashboardLayout({
   children,
@@ -43,6 +49,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [loading, setLoading] = useState(true);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const router = useRouter();
   const [supabase] = useState(() => createClient());
   const queryClient = useQueryClient();
@@ -74,10 +81,10 @@ export default function DashboardLayout({
           return;
         }
 
-        // Fetch profile once and seed React Query cache to eliminate double-fetch waterfall
+        // Fetch profile once (including phone for PhoneVerifyModal) and seed React Query cache
         const { data: profile, error: profileError } = await supabase
           .from('profiles')
-          .select('full_name, coins, role, avatar_url')
+          .select('full_name, coins, role, avatar_url, phone')
           .eq('id', user.id)
           .single();
 
@@ -98,8 +105,39 @@ export default function DashboardLayout({
         // Seed React Query cache so child pages render immediately with 0 extra requests
         queryClient.setQueryData(['currentUser'], user);
         queryClient.setQueryData(['userProfile', user.id], profile);
+        setCurrentUserId(user.id);
 
         setLoading(false);
+
+        // Background idle prefetch for core dashboard tabs (Shop, Tests, Lessons, Results) -> 0ms tab switches
+        const warmTabs = () => {
+          queryClient.prefetchQuery({
+            queryKey: ['shopItems'],
+            queryFn: fetchShopItemsCached,
+            staleTime: 3 * 60 * 1000,
+          });
+          queryClient.prefetchQuery({
+            queryKey: ['publishedTestsAll'],
+            queryFn: fetchPublishedTestsCached,
+            staleTime: 3 * 60 * 1000,
+          });
+          queryClient.prefetchQuery({
+            queryKey: ['studentSubjects'],
+            queryFn: fetchSubjectsCached,
+            staleTime: 5 * 60 * 1000,
+          });
+          queryClient.prefetchQuery({
+            queryKey: ['studentResults', user.id],
+            queryFn: () => fetchStudentResultsCached(user.id),
+            staleTime: 2 * 60 * 1000,
+          });
+        };
+
+        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+          (window as any).requestIdleCallback(warmTabs, { timeout: 1200 });
+        } else {
+          setTimeout(warmTabs, 350);
+        }
 
         // Check and update daily streak
         checkAndUpdateDailyStreak(user.id).then((res) => {
@@ -197,6 +235,34 @@ export default function DashboardLayout({
     { name: t('sidebar.profile') || 'Profil', shortName: 'Profil', href: '/dashboard/profile', icon: CircleUserRound, matchPrefixes: ['/dashboard/profile'] },
  ];
 
+  const prefetchTabRoute = (href: string) => {
+    if (href === '/dashboard/shop') {
+      queryClient.prefetchQuery({
+        queryKey: ['shopItems'],
+        queryFn: fetchShopItemsCached,
+        staleTime: 3 * 60 * 1000,
+      });
+    } else if (href === '/dashboard/tests') {
+      queryClient.prefetchQuery({
+        queryKey: ['publishedTestsAll'],
+        queryFn: fetchPublishedTestsCached,
+        staleTime: 3 * 60 * 1000,
+      });
+    } else if (href === '/dashboard/lessons') {
+      queryClient.prefetchQuery({
+        queryKey: ['studentSubjects'],
+        queryFn: fetchSubjectsCached,
+        staleTime: 5 * 60 * 1000,
+      });
+    } else if (href === '/dashboard/results' && currentUserId) {
+      queryClient.prefetchQuery({
+        queryKey: ['studentResults', currentUserId],
+        queryFn: () => fetchStudentResultsCached(currentUserId),
+        staleTime: 2 * 60 * 1000,
+      });
+    }
+  };
+
   const isTakeTestPage = pathname.includes('/take');
 
   return (
@@ -261,6 +327,8 @@ export default function DashboardLayout({
  <Link
  key={item.href}
  href={item.href}
+ onMouseEnter={() => prefetchTabRoute(item.href)}
+ onTouchStart={() => prefetchTabRoute(item.href)}
  className={`
  flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 group relative overflow-hidden
  ${isActive
@@ -360,6 +428,8 @@ export default function DashboardLayout({
  <Link
  key={item.href}
  href={item.href}
+ onMouseEnter={() => prefetchTabRoute(item.href)}
+ onTouchStart={() => prefetchTabRoute(item.href)}
  className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-[1.25rem] transition-colors duration-200 active:scale-95 ${
  isActive
  ? "text-white dark:text-slate-900"

@@ -3,7 +3,7 @@
 import { useLanguage } from "@/context/LanguageContext";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useCurrentUser } from "@/hooks/useDashboardData";
+import { useCurrentUser, useStudentResults } from "@/hooks/useDashboardData";
 import {
  ArrowLeft,
  Search,
@@ -30,12 +30,7 @@ export default function ResultsPage() {
  const [filterSubject, setFilterSubject] = useState("all");
  const [filterTestType, setFilterTestType] = useState("all");
   const { data: currentUser } = useCurrentUser();
-  const { data: results = [], isLoading: loading } = useQuery({
-    queryKey: ['studentResults', currentUser?.id],
-    queryFn: () => currentUser?.id ? getStudentResults(currentUser.id) : Promise.resolve([]),
-    enabled: !!currentUser?.id,
-    staleTime: 2 * 60 * 1000,
-  });
+  const { data: results = [], isLoading: loading } = useStudentResults(currentUser?.id);
 
  const filteredResults = results.filter(result => {
  const examTitle = result.exam?.title || "";

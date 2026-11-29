@@ -863,7 +863,7 @@ export async function getShopItems(): Promise<ShopItem[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from('shop_items')
-    .select('*')
+    .select('id, title, description, price_coins, category, image_url, stock, is_active, created_at')
     .eq('is_active', true)
     .order('created_at', { ascending: false });
 
@@ -934,12 +934,12 @@ export async function getStudentOrders(studentId: string): Promise<ShopOrder[]> 
   const supabase = createClient();
   const { data, error } = await supabase
     .from('shop_orders')
-    .select('*, item:shop_items(*)')
+    .select('id, student_id, item_id, coins_spent, status, notes, created_at, item:shop_items(id, title, price_coins, category)')
     .eq('student_id', studentId)
     .order('created_at', { ascending: false });
 
   if (error) return [];
-  return data || [];
+  return (data || []) as unknown as ShopOrder[];
 }
 
 export async function adminGetShopOrders(): Promise<ShopOrder[]> {

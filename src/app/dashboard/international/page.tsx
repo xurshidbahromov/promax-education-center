@@ -239,7 +239,14 @@ export default function InternationalCompetitionsPage() {
       setLoading(true);
     }
     try {
-      const data = await getInternationalTournaments();
+      const [data, regList, compList] = await Promise.all([
+        getInternationalTournaments(),
+        getInternationalRegistrations(user?.id),
+        getUserCompletedInternationalTournamentIds(user?.id),
+      ]);
+      setRegisteredIds(regList);
+      setCompletedIds(compList);
+
       if (Array.isArray(data) && data.length > 0) {
         setTournaments(data);
         hasLoadedRef.current = true;
@@ -252,13 +259,6 @@ export default function InternationalCompetitionsPage() {
           }
         }).catch(() => {});
       }
-
-      const [regList, compList] = await Promise.all([
-        getInternationalRegistrations(user?.id),
-        getUserCompletedInternationalTournamentIds(user?.id)
-      ]);
-      setRegisteredIds(regList);
-      setCompletedIds(compList);
     } catch (e) {
       console.error("Error loading international tournaments:", e);
     } finally {

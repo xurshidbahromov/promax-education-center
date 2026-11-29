@@ -16,7 +16,8 @@ import {
   Play,
   X,
 } from "lucide-react";
-import { getPublishedTests, type Subject, type TestType } from "@/lib/tests";
+import { type Subject, type TestType } from "@/lib/tests";
+import { usePublishedTests } from "@/hooks/useDashboardData";
 import PromaxEmptyState from "@/components/ui/PromaxEmptyState";
 
 const SUBJECT_LABELS: Record<Subject, string> = {
@@ -41,12 +42,8 @@ export default function OnlineTestsPage() {
   const [selectedSubject, setSelectedSubject] = useState<Subject | "all">("all");
   const [selectedType, setSelectedType] = useState<TestType | "all">("all");
 
-  // Fetch all published tests once (cached) for instant 0ms client-side filtering
-  const { data: allTests = [], isLoading: loading } = useQuery({
-    queryKey: ["publishedTestsAll"],
-    queryFn: () => getPublishedTests({}),
-    staleTime: 3 * 60 * 1000,
-  });
+  // Fetch all published tests via unified cached + prefetched hook for 0ms instant open
+  const { data: allTests = [], isLoading: loading } = usePublishedTests();
 
   const tests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

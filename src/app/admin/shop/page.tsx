@@ -264,7 +264,7 @@ export default function AdminShopPage() {
     setShowAddModal(true);
   };
 
-  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -273,15 +273,15 @@ export default function AdminShopPage() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const result = event.target?.result as string;
-      if (result) {
-        setItemImage(result);
-        toast.success('Rasm yuklandi!');
-      }
-    };
-    reader.readAsDataURL(file);
+    const toastId = toast.loading("Rasm optimallashtirilmoqda...");
+    try {
+      const { uploadOptimizedImage } = await import("@/lib/image-upload");
+      const optimizedUrl = await uploadOptimizedImage(file, "shop");
+      setItemImage(optimizedUrl);
+      toast.success("Rasm yuklandi va siqildi!", { id: toastId });
+    } catch {
+      toast.error("Rasmni yuklashda xatolik", { id: toastId });
+    }
   };
 
   const handleSaveItem = async (e: React.FormEvent) => {

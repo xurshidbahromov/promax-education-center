@@ -105,7 +105,7 @@ export default function DashboardPage() {
     return [];
   }, [dbAnnouncements]);
 
-  const isLoading = !user || subjectsLoading;
+  const isLoading = !user;
 
   const firstName = profile?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "Student";
   const [greeting, setGreeting] = useState("Xush kelibsiz");

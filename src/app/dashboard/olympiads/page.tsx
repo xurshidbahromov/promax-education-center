@@ -239,7 +239,14 @@ export default function OlympiadsPage() {
       setLoading(true);
     }
     try {
-      const data = await getAdminTournaments();
+      const [data, regList, compList] = await Promise.all([
+        getAdminTournaments(),
+        getTournamentRegistrations(user?.id),
+        getUserCompletedTournamentIds(user?.id),
+      ]);
+      setRegisteredIds(regList);
+      setCompletedIds(compList);
+
       if (Array.isArray(data) && data.length > 0) {
         setTournaments(data);
         hasLoadedRef.current = true;
@@ -252,13 +259,6 @@ export default function OlympiadsPage() {
           }
         }).catch(() => {});
       }
-
-      const [regList, compList] = await Promise.all([
-        getTournamentRegistrations(user?.id),
-        getUserCompletedTournamentIds(user?.id)
-      ]);
-      setRegisteredIds(regList);
-      setCompletedIds(compList);
     } catch (e) {
       console.error("Error loading tournaments:", e);
     } finally {

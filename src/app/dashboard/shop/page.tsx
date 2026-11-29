@@ -39,7 +39,7 @@ import {
   type ShopOrder,
   type CoinPackage
 } from "@/lib/supabase-queries";
-import { useCurrentUser, useUserProfile } from "@/hooks/useDashboardData";
+import { useCurrentUser, useUserProfile, useShopItems } from "@/hooks/useDashboardData";
 import { ShopPageSkeleton } from "@/components/ui/Skeleton";
 
 interface ActiveCheckout {
@@ -79,16 +79,12 @@ export default function StudentShopPage() {
     setMounted(true);
   }, []);
 
-  // Fetch shop items & student orders via unified React Query cache
-  const { data: items = [], isLoading: itemsLoading } = useQuery({
-    queryKey: ['shopItems'],
-    queryFn: getShopItems,
-    staleTime: 3 * 60 * 1000,
-  });
+  // Instant cached + prefetched shop items; lazy-fetch orders only when 'my_orders' tab is opened
+  const { data: items = [], isLoading: itemsLoading } = useShopItems();
   const { data: myOrders = [], isLoading: ordersLoading } = useQuery({
     queryKey: ['studentOrders', user?.id],
     queryFn: () => user?.id ? getStudentOrders(user.id) : Promise.resolve([]),
-    enabled: !!user?.id,
+    enabled: !!user?.id && activeTab === 'my_orders',
     staleTime: 2 * 60 * 1000,
   });
 
@@ -332,7 +328,7 @@ export default function StudentShopPage() {
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-6">
-                {filteredItems.map((item) => {
+                {filteredItems.map((item, idx) => {
                   const canAfford = studentCoins >= item.price_coins;
                   const isOutOfStock = item.stock <= 0;
 
@@ -349,6 +345,8 @@ export default function StudentShopPage() {
                             src={item.image_url}
                             alt={item.title}
                             fill
+                            priority={idx < 3}
+                            unoptimized={item.image_url.startsWith('data:')}
                             sizes="(max-width: 640px) 100vw, 33vw"
                             className="object-cover group-hover:scale-105 transition-transform duration-500"
                           />
