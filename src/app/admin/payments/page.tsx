@@ -223,6 +223,93 @@ function PaymentsContent() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Debtor Telegram Reminder Modal state
+  const [reminderModal, setReminderModal] = useState<{
+    isOpen: boolean;
+    groupId?: string;
+    groupName?: string;
+  }>({ isOpen: false });
+  const [reminderLoading, setReminderLoading] = useState(false);
+  const [reminderSending, setReminderSending] = useState(false);
+  const [reminderNote, setReminderNote] = useState('');
+  const [reminderPreview, setReminderPreview] = useState<{
+    totalDebtors: number;
+    reachableStudents: number;
+    reachableParents: number;
+    totalDebtAmount: number;
+    sampleMessage: string | null;
+  } | null>(null);
+
+  const openReminderModal = async (groupId?: string, groupName?: string) => {
+    setReminderModal({ isOpen: true, groupId, groupName });
+    setReminderLoading(true);
+    setReminderPreview(null);
+    try {
+      const res = await fetch('/api/telegram/payment-reminders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          monthYear: currentMonth,
+          groupId: groupId || undefined,
+          dryRun: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Qarzdorlar ma'lumotini yuklashda xatolik");
+        setReminderModal({ isOpen: false });
+        return;
+      }
+      setReminderPreview({
+        totalDebtors: data.totalDebtors || 0,
+        reachableStudents: data.reachableStudents || 0,
+        reachableParents: data.reachableParents || 0,
+        totalDebtAmount: data.totalDebtAmount || 0,
+        sampleMessage: data.sampleMessage || null,
+      });
+    } catch (err: any) {
+      toast.error("Tarmoq xatosi: " + (err?.message || ""));
+      setReminderModal({ isOpen: false });
+    } finally {
+      setReminderLoading(false);
+    }
+  };
+
+  const handleSendReminders = async () => {
+    setReminderSending(true);
+    try {
+      const res = await fetch('/api/telegram/payment-reminders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          monthYear: currentMonth,
+          groupId: reminderModal.groupId || undefined,
+          customNote: reminderNote.trim() || undefined,
+          dryRun: false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Eslatmalarni yuborishda xatolik");
+        return;
+      }
+      if (data.sentCount > 0) {
+        toast.success(
+          `${data.sentCount} ta Telegram manzilga (o'quvchi va ota-onalarga) eslatma yuborildi!` +
+            (data.failedCount > 0 ? ` (${data.failedCount} ta yetib bormadi)` : '')
+        );
+      } else {
+        toast.success("Platforma ichida bildirishnomalar yaratildi (Telegramga ulangan qarzdorlar topilmadi)");
+      }
+      setReminderModal({ isOpen: false });
+      setReminderNote('');
+    } catch (err: any) {
+      toast.error("Xatolik: " + (err?.message || ""));
+    } finally {
+      setReminderSending(false);
+    }
+  };
+
   // Global KPI Summary
   const globalSummary = useMemo(() => {
     let expected = 0;
@@ -697,6 +784,138 @@ function PaymentsContent() {
     );
   };
 
+  const renderReminderModal = () => {
+    if (!reminderModal.isOpen) return null;
+
+    const totalReachable =
+      (reminderPreview?.reachableStudents || 0) + (reminderPreview?.reachableParents || 0);
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-150">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200/80 dark:border-slate-800 p-6 space-y-5">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div>
+              <h3 className="font-extrabold text-base text-slate-800 dark:text-slate-100">
+                Qarzdorlarga Telegram Eslatma
+              </h3>
+              <p className="text-xs text-slate-400 font-medium mt-0.5">
+                {reminderModal.groupName ? `${reminderModal.groupName} guruhi` : "Barcha faol guruhlar"} • {currentMonth} oyi
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReminderModal({ isOpen: false })}
+              className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {reminderLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+              <div className="w-7 h-7 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs font-bold">Qarzdorlar ro'yxati hisoblanmoqda...</span>
+            </div>
+          ) : reminderPreview && reminderPreview.totalDebtors === 0 ? (
+            <div className="py-10 text-center space-y-2">
+              <CheckCircle2 size={40} className="mx-auto text-emerald-500" />
+              <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                Bu oy bo'yicha qarzdorlar yo'q!
+              </p>
+              <p className="text-xs text-slate-400">
+                Barcha o'quvchilar to'lovni to'liq amalga oshirgan.
+              </p>
+            </div>
+          ) : reminderPreview ? (
+            <div className="space-y-4">
+              {/* 3 KPI Cards */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="p-3 rounded-2xl bg-rose-500/5 dark:bg-rose-950/20 border border-rose-500/20">
+                  <p className="text-[10px] font-extrabold uppercase text-rose-600 dark:text-rose-400">Qarzdorlar</p>
+                  <p className="text-sm font-black text-rose-600 dark:text-rose-400 mt-0.5">
+                    {reminderPreview.totalDebtors} nafar
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-amber-500/5 dark:bg-amber-950/20 border border-amber-500/20">
+                  <p className="text-[10px] font-extrabold uppercase text-amber-600 dark:text-amber-400">Jami qarz</p>
+                  <p className="text-xs sm:text-sm font-black text-amber-600 dark:text-amber-400 mt-0.5 truncate">
+                    {formatMoney(reminderPreview.totalDebtAmount)}
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-sky-500/5 dark:bg-sky-950/20 border border-sky-500/20">
+                  <p className="text-[10px] font-extrabold uppercase text-sky-600 dark:text-sky-400">Telegram bot</p>
+                  <p className="text-sm font-black text-sky-600 dark:text-sky-400 mt-0.5">
+                    {totalReachable} ta chat
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Qabul qiluvchilar: <b className="text-slate-700 dark:text-slate-200">{reminderPreview.reachableStudents}</b> ta o'quvchi va{' '}
+                <b className="text-slate-700 dark:text-slate-200">{reminderPreview.reachableParents}</b> ta ota-ona Telegram bot orqali, shuningdek barcha {reminderPreview.totalDebtors} nafar o'quvchi kabinetida bildirishnoma oladi.
+              </p>
+
+              {/* Optional Custom Note */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider block">
+                  Qo'shimcha izoh (Ixtiyoriy)
+                </label>
+                <input
+                  type="text"
+                  maxLength={250}
+                  value={reminderNote}
+                  onChange={(e) => setReminderNote(e.target.value)}
+                  placeholder="Masalan: Iltimos, oyning 10-sanasigacha to'lovni amalga oshiring"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-sky-500"
+                />
+              </div>
+
+              {/* Sample Preview */}
+              {reminderPreview.sampleMessage && (
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-1.5">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                    Xabar namunasi:
+                  </span>
+                  <div
+                    className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed"
+                    dangerouslySetInnerHTML={{
+                      __html: reminderPreview.sampleMessage,
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* Footer */}
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setReminderModal({ isOpen: false })}
+              className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            >
+              Yopish
+            </button>
+            {reminderPreview && reminderPreview.totalDebtors > 0 && (
+              <button
+                type="button"
+                disabled={reminderSending}
+                onClick={handleSendReminders}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold shadow-md shadow-sky-500/20 disabled:opacity-50 transition-all cursor-pointer active:scale-95"
+              >
+                <Send size={14} />
+                <span>{reminderSending ? "Yuborilmoqda..." : "Eslatmalarni Yuborish"}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // ══════════════════════════════════════════════════════════════════════════════
   // VIEW 1: DEDICATED GROUP PAYMENTS SHEET (ICHMA-ICH KIRILGAN GURUH TO'LOVLARI)
   // ══════════════════════════════════════════════════════════════════════════════
@@ -730,15 +949,28 @@ function PaymentsContent() {
             </div>
           </div>
 
-          {/* Month Picker */}
-          <div className="flex items-center gap-2 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl px-3.5 py-2 rounded-2xl border border-slate-200/70 dark:border-slate-800/70 self-start sm:self-auto">
-            <Calendar size={15} className="text-emerald-500 shrink-0" />
-            <input
-              type="month"
-              value={currentMonth}
-              onChange={(e) => setCurrentMonth(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer"
-            />
+          {/* Month Picker & Group Debtor Reminder */}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {activeGroup.unpaidCount > 0 && (
+              <button
+                type="button"
+                onClick={() => openReminderModal(activeGroup.id, activeGroup.name)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-sky-500/10 hover:bg-sky-500 text-sky-600 dark:text-sky-400 hover:text-white border border-sky-500/20 text-xs font-extrabold transition-all cursor-pointer active:scale-95"
+              >
+                <Send size={13} />
+                <span>Qarzdorlarga eslatma ({activeGroup.unpaidCount})</span>
+              </button>
+            )}
+
+            <div className="flex items-center gap-2 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl px-3.5 py-2 rounded-2xl border border-slate-200/70 dark:border-slate-800/70">
+              <Calendar size={15} className="text-emerald-500 shrink-0" />
+              <input
+                type="month"
+                value={currentMonth}
+                onChange={(e) => setCurrentMonth(e.target.value)}
+                className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer"
+              />
+            </div>
           </div>
         </div>
 
@@ -978,8 +1210,9 @@ function PaymentsContent() {
           </div>
         )}
 
-        {/* Payment Modal */}
+        {/* Payment & Reminder Modals */}
         {renderPaymentModal()}
+        {renderReminderModal()}
       </div>
     );
   }
@@ -1000,8 +1233,17 @@ function PaymentsContent() {
           </p>
         </div>
 
-        {/* Month Selector & Excel Export */}
+        {/* Month Selector, Debtor Reminder & Excel Export */}
         <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() => openReminderModal()}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-sky-500/10 hover:bg-sky-500 text-sky-600 dark:text-sky-400 hover:text-white border border-sky-500/20 text-xs font-extrabold transition-all cursor-pointer active:scale-95"
+          >
+            <Send size={14} />
+            <span>Qarzdorlarga eslatma ({globalSummary.pendingCount})</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -1441,8 +1683,9 @@ function PaymentsContent() {
         </div>
       )}
 
-      {/* Payment Modal */}
+      {/* Payment & Reminder Modals */}
       {renderPaymentModal()}
+      {renderReminderModal()}
     </div>
   );
 }
