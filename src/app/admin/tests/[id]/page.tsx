@@ -182,9 +182,9 @@ export default function TestDetailPage({ params }: PageProps) {
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
         {[
           { label: "Fan", value: SUBJECT_LABELS[test.subject] || test.subject, icon: BookOpen, color: "text-brand-blue" },
-          { label: "Savollar", value: `${test.questions.length} ta`, icon: FileText, color: "text-purple-600" },
+          { label: "Savollar", value: `${test.questions.length} ta (${test.questions.reduce((s, q) => s + (Number(q.points) || 1), 0)} ball)`, icon: FileText, color: "text-purple-600" },
           { label: "Vaqt", value: test.duration_minutes ? `${test.duration_minutes} min` : "∞", icon: Clock, color: "text-amber-500" },
-          { label: "O'tish bali", value: `${test.passing_score}%`, icon: Target, color: "text-emerald-600" },
+          { label: "O'tish bali", value: `${test.passing_score ?? 60}%`, icon: Target, color: "text-emerald-600" },
           { label: "Urinishlar", value: `${results.length} ta`, icon: Users, color: "text-rose-500" },
         ].map((item, i) => (
           <div

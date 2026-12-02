@@ -55,6 +55,7 @@ export default function CreateTestPage() {
   const [testType, setTestType] = useState<TestType>("subject");
   const [difficultyLevel, setDifficultyLevel] = useState<"easy" | "medium" | "hard">("medium");
   const [durationMinutes, setDurationMinutes] = useState<number | null>(null);
+  const [passingScore, setPassingScore] = useState<string>("60");
 
   // Questions state
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -130,11 +131,16 @@ export default function CreateTestPage() {
   const saveQuestion = () => {
     if (!editingQuestion) return;
     if (!editingQuestion.question_text.trim()) return toast.error("Savol matnini kiriting!");
+    const validPoints = Math.max(1, Math.round(Number(editingQuestion.points) || 0));
+    if (!editingQuestion.points || editingQuestion.points < 1) {
+      return toast.error("Savol bali kamida 1 bo'lishi kerak!");
+    }
+    const normalizedQuestion = { ...editingQuestion, points: validPoints };
 
-    if (questions.find(q => q.id === editingQuestion.id)) {
-      setQuestions(questions.map(q => q.id === editingQuestion.id ? editingQuestion : q));
+    if (questions.find(q => q.id === normalizedQuestion.id)) {
+      setQuestions(questions.map(q => q.id === normalizedQuestion.id ? normalizedQuestion : q));
     } else {
-      setQuestions([...questions, editingQuestion]);
+      setQuestions([...questions, normalizedQuestion]);
     }
     setEditingQuestion(null);
   };
@@ -142,6 +148,11 @@ export default function CreateTestPage() {
   const deleteQuestion = (id: string) => {
     setQuestions(questions.filter(q => q.id !== id));
   };
+
+  const totalPoints = questions.reduce((sum, q) => sum + Math.max(1, Math.round(Number(q.points) || 1)), 0);
+  const parsedPassingScore = passingScore.trim() === ""
+    ? 60
+    : Math.min(100, Math.max(0, Math.round(Number(passingScore) || 0)));
 
   const handleSaveTest = async (publish: boolean = false) => {
     if (!title.trim()) {
@@ -164,6 +175,7 @@ export default function CreateTestPage() {
         test_type: testType,
         difficulty_level: difficultyLevel,
         duration_minutes: durationMinutes,
+        passing_score: parsedPassingScore,
         is_published: publish,
         questions: questions.map((q, idx) => ({
           question_text: q.question_text,
@@ -312,7 +324,7 @@ export default function CreateTestPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                     Fan *
@@ -336,9 +348,33 @@ export default function CreateTestPage() {
                   </label>
                   <input
                     type="number"
-                    value={durationMinutes || ""}
-                    onChange={(e) => setDurationMinutes(e.target.value ? parseInt(e.target.value) : null)}
-                    placeholder="Cheklanmagan bo'lsa bo'sh qoldiring"
+                    min="1"
+                    value={durationMinutes ?? ""}
+                    onChange={(e) => setDurationMinutes(e.target.value ? Math.max(1, parseInt(e.target.value, 10)) : null)}
+                    placeholder="Cheksiz bo'lsa bo'sh"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-brand-blue/30 outline-none text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                    O'tish Bali (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={passingScore}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "") {
+                        setPassingScore("");
+                      } else {
+                        const n = parseInt(val, 10);
+                        if (!Number.isNaN(n)) setPassingScore(String(Math.min(100, Math.max(0, n))));
+                      }
+                    }}
+                    placeholder="Masalan: 70"
                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-brand-blue/30 outline-none text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100"
                   />
                 </div>
@@ -370,7 +406,7 @@ export default function CreateTestPage() {
                 <HelpCircle size={22} className="text-brand-blue" />
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-800 dark:text-slate-100">
-                    2-Bosqich: Savollar Ro'yxati ({questions.length} ta)
+                    2-Bosqich: Savollar Ro'yxati ({questions.length} ta • Jami {totalPoints} ball)
                   </h2>
                   <p className="text-xs text-slate-400 font-medium mt-0.5">Test savollari va javob variantlarini qo'shing</p>
                 </div>
@@ -415,9 +451,13 @@ export default function CreateTestPage() {
                           <img src={q.image_url} alt="Savol rasmi" className="h-16 w-auto rounded-lg border border-slate-200 dark:border-slate-700 object-contain" />
                         </div>
                       )}
-                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold mt-1 inline-block">
-                        To'g'ri javob: {q.correct_answer || "Belgilanmagan"}
-                      </span>
+                      <div className="flex items-center gap-3 mt-1.5 text-xs font-bold">
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          To'g'ri javob: {q.correct_answer || "Belgilanmagan"}
+                        </span>
+                        <span className="text-slate-400">•</span>
+                        <span className="text-brand-blue dark:text-blue-400">{q.points} ball</span>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -485,9 +525,11 @@ export default function CreateTestPage() {
               <p className="text-base font-extrabold text-slate-800 dark:text-slate-100">{title || "Sarlavhasiz Test"}</p>
               <p className="text-xs text-slate-500 font-medium">{description || "Tavsif berilmagan"}</p>
               <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-slate-500 pt-2 border-t border-slate-200/50 dark:border-slate-700/50">
-                <span>Fan: {subject}</span>
+                <span>Fan: {subjectOptions.find((s) => s.value === subject)?.label || subject}</span>
                 <span>Savollar: {questions.length} ta</span>
+                <span>Jami ball: {totalPoints} ball</span>
                 <span>Vaqt: {durationMinutes ? `${durationMinutes} daqiqa` : "Cheksiz"}</span>
+                <span>O'tish bali: {parsedPassingScore}%</span>
               </div>
             </div>
 
@@ -732,14 +774,17 @@ export default function CreateTestPage() {
                   </label>
                   <input
                     type="number"
-                    step="0.1"
-                    value={editingQuestion.points}
-                    onChange={(e) =>
+                    min="1"
+                    step="1"
+                    value={editingQuestion.points || ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
                       setEditingQuestion({
                         ...editingQuestion,
-                        points: Number(e.target.value)
-                      })
-                    }
+                        points: val === "" ? 0 : Math.max(0, Math.floor(Number(val) || 0))
+                      });
+                    }}
+                    placeholder="1"
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium outline-none"
                   />
                 </div>

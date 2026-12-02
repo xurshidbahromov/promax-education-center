@@ -131,12 +131,18 @@ export async function createTest(testData: {
   test_type: TestType;
   difficulty_level: DifficultyLevel;
   duration_minutes: number | null;
+  passing_score?: number;
   is_published: boolean;
   questions: Omit<Question, 'id' | 'test_id'>[];
 }): Promise<string | null> {
   const supabase = createClient();
 
   const { data: { user } } = await supabase.auth.getUser();
+
+  const clampedPassingScore =
+    testData.passing_score !== undefined && !Number.isNaN(Number(testData.passing_score))
+      ? Math.min(100, Math.max(0, Math.round(Number(testData.passing_score))))
+      : 60;
 
   // Attempt test insertion with created_by
   const insertPayload: any = {
@@ -146,6 +152,7 @@ export async function createTest(testData: {
     test_type: testData.test_type,
     difficulty_level: testData.difficulty_level,
     duration_minutes: testData.duration_minutes,
+    passing_score: clampedPassingScore,
     is_published: testData.is_published,
     total_questions: testData.questions.length,
   };
@@ -625,7 +632,9 @@ export async function updateTest(
  test_type: testData.test_type,
  difficulty_level: testData.difficulty_level,
  duration_minutes: testData.duration_minutes,
- ...(testData.passing_score !== undefined ? { passing_score: testData.passing_score } : {}),
+ ...(testData.passing_score !== undefined && !Number.isNaN(Number(testData.passing_score))
+   ? { passing_score: Math.min(100, Math.max(0, Math.round(Number(testData.passing_score)))) }
+   : {}),
  is_published: testData.is_published,
  total_questions: testData.questions.length,
  updated_at: new Date().toISOString()
