@@ -102,53 +102,16 @@ export default function AdminCoursesPage() {
     }
 
     setUploadingImg(true);
-    const toastId = toast.loading("Rasm yuklanmoqda...");
+    const toastId = toast.loading("Rasm optimallashtirilmoqda...");
 
     try {
-      const supabase = createClient();
-      const fileExt = file.name.split('.').pop() || 'png';
-      const fileName = `subject_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const filePath = `subjects/${fileName}`;
-
-      // 1. Try 'test-images' bucket
-      const { error: err1 } = await supabase.storage
-        .from('test-images')
-        .upload(filePath, file, { upsert: true });
-
-      if (!err1) {
-        const { data } = supabase.storage.from('test-images').getPublicUrl(filePath);
-        setCoverImage(data.publicUrl);
-        toast.success("Rasm muvaffaqiyatli yuklandi! 📸", { id: toastId });
-        return;
-      }
-
-      // 2. Try 'avatars' bucket
-      const { error: err2 } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file, { upsert: true });
-
-      if (!err2) {
-        const { data } = supabase.storage.from('avatars').getPublicUrl(filePath);
-        setCoverImage(data.publicUrl);
-        toast.success("Rasm muvaffaqiyatli yuklandi! 📸", { id: toastId });
-        return;
-      }
-
-      // 3. Fallback to base64 DataURL
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setCoverImage(reader.result as string);
-        toast.success("Rasm muvaffaqiyatli yuklandi! 📸", { id: toastId });
-      };
-      reader.readAsDataURL(file);
+      const { uploadOptimizedImage } = await import("@/lib/image-upload");
+      const optimizedUrl = await uploadOptimizedImage(file, "subjects");
+      setCoverImage(optimizedUrl);
+      toast.success("Rasm muvaffaqiyatli yuklandi!", { id: toastId });
     } catch (err: any) {
       console.error("Upload error:", err);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setCoverImage(reader.result as string);
-        toast.success("Rasm yuklandi! 📸", { id: toastId });
-      };
-      reader.readAsDataURL(file);
+      toast.error("Rasmni yuklashda xatolik", { id: toastId });
     } finally {
       setUploadingImg(false);
     }

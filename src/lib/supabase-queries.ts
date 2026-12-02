@@ -1002,26 +1002,46 @@ export async function adminUpdateOrderStatus(
     }
   }
 
-  // 3. Fallback / Normal gift order status update
-  const { error } = await supabase
+  // 3. Atomic pending-only update (prevents double-refund / double-approval race)
+  const { data: updatedOrder, error } = await supabase
     .from('shop_orders')
     .update({ status })
-    .eq('id', orderId);
+    .eq('id', orderId)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle();
 
-  if (error) return { success: false };
+  if (error || !updatedOrder) return { success: false };
 
-  // 4. Refund coins if regular gift order was cancelled
-  if (status === 'cancelled' && targetStudentId && coinsSpent && coinsSpent > 0) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('coins')
-      .eq('id', targetStudentId)
-      .single();
-    if (profile) {
+  // 4. Refund coins & restore item stock if regular gift order was cancelled
+  if (status === 'cancelled') {
+    const refundAmount = coinsSpent ?? order?.coins_spent ?? 0;
+    if (targetStudentId && refundAmount > 0) {
+      const { error: rpcErr } = await supabase.rpc('increment_student_coins', {
+        p_student_id: targetStudentId,
+        p_amount: refundAmount,
+      });
+      if (rpcErr) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('coins')
+          .eq('id', targetStudentId)
+          .single();
+        if (profile) {
+          await supabase
+            .from('profiles')
+            .update({ coins: (profile.coins || 0) + refundAmount })
+            .eq('id', targetStudentId);
+        }
+      }
+    }
+
+    // Restore 1 unit of stock for cancelled gift items
+    if (order?.item_id && order.item && typeof order.item.stock === 'number') {
       await supabase
-        .from('profiles')
-        .update({ coins: (profile.coins || 0) + coinsSpent })
-        .eq('id', targetStudentId);
+        .from('shop_items')
+        .update({ stock: order.item.stock + 1 })
+        .eq('id', order.item_id);
     }
   }
 
@@ -1195,7 +1215,7 @@ export async function buyCoinsPackage(
         user_id: studentId,
         title: "Coin xarid so'rovi yuborildi ⏳",
         message: `${packageName} (${totalCoins} coin, ${priceUzs.toLocaleString()} so'm) bo'yicha to'lov cheki yuborildi. Admin tekshiruvidan so'ng hisobingizga qo'shiladi.`,
-        type: 'coin_purchase',
+        type: 'info',
         is_read: false
       });
     } catch (nErr) {

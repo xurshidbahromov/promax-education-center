@@ -674,6 +674,37 @@ export async function saveInternationalTournament(
   tournament: Partial<InternationalTournament>
 ): Promise<InternationalTournament> {
   const id = tournament.id || `intl_${Date.now()}`;
+
+  // Safe partial update path (e.g., status toggle) — never wipe questions/metadata!
+  if (tournament.id && tournament.title === undefined && tournament.questions === undefined) {
+    const res = await fetch('/api/tournaments', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'international',
+        id: tournament.id,
+        status: tournament.status,
+      }),
+    });
+    const resJson = await res.json().catch(() => ({}));
+    if (!res.ok || !resJson.success || !resJson.data) {
+      throw new Error(resJson.error || "Xalqaro musobaqa holatini yangilab bo'lmadi");
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem(STORAGE_INTERNATIONAL_TOURNAMENTS);
+        if (stored) {
+          const list: InternationalTournament[] = JSON.parse(stored);
+          const updated = list.map((t) =>
+            t.id === id ? { ...t, status: resJson.data.status } : t
+          );
+          localStorage.setItem(STORAGE_INTERNATIONAL_TOURNAMENTS, JSON.stringify(updated));
+        }
+      } catch {}
+    }
+    return resJson.data;
+  }
+
   const category = tournament.category || 'sat';
   const categoryLabel = category === 'sat' ? 'SAT Digital' : category === 'amc' ? 'AMC Math' : category === 'ielts' ? 'IELTS Arena' : 'Xalqaro';
   
@@ -741,11 +772,24 @@ export async function saveInternationalTournament(
 }
 
 export async function deleteInternationalTournament(id: string): Promise<boolean> {
+  let deleted = false;
   try {
-    await fetch(`/api/tournaments?type=international&id=${id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/tournaments?type=international&id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.success !== false) deleted = true;
   } catch (e) {
     console.error('Delete intl tournament error:', e);
   }
+
+  if (!deleted) {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from('tournaments').delete().eq('id', id);
+      if (!error) deleted = true;
+    } catch {}
+  }
+
+  if (!deleted) return false;
 
   if (typeof window !== 'undefined') {
     const stored = localStorage.getItem(STORAGE_INTERNATIONAL_TOURNAMENTS);
@@ -757,11 +801,6 @@ export async function deleteInternationalTournament(id: string): Promise<boolean
       } catch (e) {}
     }
   }
-
-  try {
-    const supabase = createClient();
-    await supabase.from('tournaments').delete().eq('id', id);
-  } catch (e) {}
 
   return true;
 }
@@ -788,6 +827,7 @@ export async function getAdminInternationalComments(): Promise<InternationalComm
     const { data, error } = await supabase
       .from('tournament_comments')
       .select('*')
+      .eq('category', 'international')
       .order('created_at', { ascending: false });
 
     if (!error && data) {
@@ -800,9 +840,13 @@ export async function getAdminInternationalComments(): Promise<InternationalComm
 
 export async function deleteAdminInternationalComment(id: string): Promise<boolean> {
   try {
+    const res = await fetch(`/api/tournament-comments?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.ok) return true;
+  } catch {}
+  try {
     const supabase = createClient();
-    await supabase.from('tournament_comments').delete().eq('id', id);
-    return true;
+    const { error } = await supabase.from('tournament_comments').delete().eq('id', id);
+    return !error;
   } catch {}
   return false;
 }

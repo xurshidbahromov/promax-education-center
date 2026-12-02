@@ -43,6 +43,8 @@ export function formatUzPhone(input?: string | null): string {
 export function cleanUzPhone(input?: string | null): string {
   if (!input) return '';
   let digits = input.replace(/\D/g, '');
+  // If user left only the "+998" prefix with no subscriber digits, treat as empty
+  if (digits === '998' || digits.length === 0) return '';
   if (!digits.startsWith('998') && digits.length === 9) {
     digits = '998' + digits;
   }

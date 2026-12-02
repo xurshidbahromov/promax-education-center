@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
@@ -55,6 +56,7 @@ const TEST_TYPES: { value: TestType; label: string }[] = [
 export default function EditTestPage({ params }: PageProps) {
   const { id: testId } = use(params);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { t } = useLanguage();
   const [currentStep, setCurrentStep] = useState<Step>("basic");
   const [loading, setLoading] = useState(true);
@@ -102,7 +104,7 @@ export default function EditTestPage({ params }: PageProps) {
       setSubject(testData.subject || "math");
       setTestType(testData.test_type || "subject");
       setDifficultyLevel(testData.difficulty_level || "medium");
-      setDurationMinutes(testData.duration_minutes || 60);
+      setDurationMinutes(testData.duration_minutes ?? null);
       setPassingScore(testData.passing_score || 60);
       setIsPublished(testData.is_published || false);
 
@@ -203,7 +205,7 @@ export default function EditTestPage({ params }: PageProps) {
 
     setSaving(true);
     try {
-      await updateTest(testId, {
+      const ok = await updateTest(testId, {
         title: title.trim(),
         description: description.trim() || null,
         subject,
@@ -211,19 +213,28 @@ export default function EditTestPage({ params }: PageProps) {
         difficulty_level: difficultyLevel,
         duration_minutes: durationMinutes,
         passing_score: passingScore,
-        is_published: publish ? true : isPublished,
+        is_published: publish,
         questions: questions.map((q, index) => ({
+          ...(q.isNew ? {} : { id: q.id }),
           question_text: q.question_text,
           question_type: q.question_type,
           options: q.options || null,
           correct_answer: q.correct_answer,
           explanation: q.explanation || null,
-          points: q.points,
-          order_index: index,
+          points: Math.max(1, Math.round(Number(q.points) || 1)),
+          order_index: index + 1,
           image_url: q.image_url || null
-        }))
+        })) as any
       });
 
+      if (!ok) {
+        toast.error("Testni yangilashda xatolik yuz berdi");
+        return;
+      }
+
+      queryClient.invalidateQueries({ queryKey: ["tests"] });
+      queryClient.invalidateQueries({ queryKey: ["testDetail", testId] });
+      queryClient.invalidateQueries({ queryKey: ["publishedTestsAll"] });
       toast.success("Test muvaffaqiyatli yangilandi!");
       router.push(`/admin/tests/${testId}`);
     } catch (error) {

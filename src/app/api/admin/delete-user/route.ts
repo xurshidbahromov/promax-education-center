@@ -47,9 +47,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Foydalanuvchi topilmadi" }, { status: 404 });
     }
 
-    // Prevent deleting superadmin
+    // Prevent deleting superadmin; staff may only delete student accounts
     if (targetProfile.role === 'superadmin' || targetProfile.phone?.includes('955137776')) {
       return NextResponse.json({ error: "Bosh admin akkauntini o'chirib bo'lmaydi" }, { status: 403 });
+    }
+    if (callerProfile.role === 'staff' && targetProfile.role !== 'student') {
+      return NextResponse.json(
+        { error: "Staff faqat o'quvchi akkauntlarini o'chira oladi" },
+        { status: 403 }
+      );
     }
 
     // 4. Try RPC delete_user_by_admin first (if SQL migration was executed)

@@ -360,12 +360,13 @@ function ResultsContent() {
     setPublishProgress({ current: 0, total });
 
     try {
+      let failedCount = 0;
       for (let i = 0; i < total; i++) {
         const r = activeExam.results[i];
         const rank = i + 1;
         const totalScore = Number(r.total_score || r.score) || 0;
 
-        await sendDTMResultToStudentAndParents({
+        const ok = await sendDTMResultToStudentAndParents({
           studentId: r.student_id || r.student?.id,
           examTitle: activeExam.title,
           examDate: activeExam.date,
@@ -382,12 +383,20 @@ function ResultsContent() {
             subject_2: Number(r.subject_2_score) || 0,
           },
         });
+        if (!ok) failedCount++;
 
         setPublishProgress({ current: i + 1, total });
       }
 
-      toast.success(`Barcha ${total} nafar o'quvchi va ota-onalarga natijalar reyting o'rinlari bilan birga yetkazildi!`);
-      setPublishModalOpen(false);
+      if (failedCount === total) {
+        toast.error("Xabarnomalarni yuborishda xatolik yuz berdi (sessiya yoki server muammosi)");
+      } else if (failedCount > 0) {
+        toast.success(`${total - failedCount}/${total} ta o'quvchiga yuborildi (${failedCount} ta xatolik)`);
+        setPublishModalOpen(false);
+      } else {
+        toast.success(`Barcha ${total} nafar o'quvchi va ota-onalarga natijalar reyting o'rinlari bilan birga yetkazildi!`);
+        setPublishModalOpen(false);
+      }
     } catch (error: any) {
       console.error('Broadcast error:', error);
       toast.error("Xabarnomalarni yuborishda xatolik yuz berdi");
@@ -402,7 +411,7 @@ function ResultsContent() {
       toast.loading("Xabarnoma yuborilmoqda...", { id: 'single-send' });
       const totalScore = Number(result.total_score || result.score) || 0;
 
-      await sendDTMResultToStudentAndParents({
+      const ok = await sendDTMResultToStudentAndParents({
         studentId: result.student_id || result.student?.id,
         examTitle: activeExam?.title || result.exam?.title,
         examDate: activeExam?.date || result.exam?.date,
@@ -420,7 +429,11 @@ function ResultsContent() {
         },
       });
 
-      toast.success(`${result.student?.full_name || 'O\'quvchi'}ga xabarnoma yuborildi!`, { id: 'single-send' });
+      if (ok) {
+        toast.success(`${result.student?.full_name || 'O\'quvchi'}ga xabarnoma yuborildi!`, { id: 'single-send' });
+      } else {
+        toast.error("Xabarnoma yuborishda xatolik yuz berdi", { id: 'single-send' });
+      }
     } catch (err: any) {
       toast.error("Xatolik: " + err.message, { id: 'single-send' });
     }
@@ -687,10 +700,12 @@ function ResultsContent() {
               const score = Number(result.total_score || result.score) || 0;
               const isGrant = score >= 150;
               const isContract = score >= 107.1 && score < 150;
-              const isFirst = index === 0;
-              const isSecond = index === 1;
-              const isThird = index === 2;
-              const rankFormatted = index + 1 < 10 ? `0${index + 1}` : `${index + 1}`;
+              const trueIndex = activeExam.results.findIndex((r: any) => r.id === result.id);
+              const actualRank = trueIndex >= 0 ? trueIndex + 1 : index + 1;
+              const isFirst = actualRank === 1;
+              const isSecond = actualRank === 2;
+              const isThird = actualRank === 3;
+              const rankFormatted = actualRank < 10 ? `0${actualRank}` : `${actualRank}`;
 
               return (
                 <div
@@ -763,7 +778,7 @@ function ResultsContent() {
                     <div className="flex items-center gap-1">
                       {/* Individual Send Telegram Result */}
                       <button
-                        onClick={() => handleSendIndividualResult(result, index + 1, activeExam.totalParticipants)}
+                        onClick={() => handleSendIndividualResult(result, actualRank, activeExam.totalParticipants)}
                         className="p-2 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-xl hover:bg-emerald-500/10 transition-colors"
                         title="Ushbu o'quvchiga Telegram xabarnomasini yuborish"
                       >

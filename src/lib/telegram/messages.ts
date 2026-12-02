@@ -291,12 +291,19 @@ export function buildNewResultNotification(
   );
 }
 
+function escapeHtml(text: string): string {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 export function buildParentLinkSuccessMessage(parentName: string, studentNames: string[]): string {
   return (
     `✅ <b>Muvaffaqiyatli ulandi!</b>\n\n`+
-    `Salom, <b>${parentName}</b>!\n\n`+
+    `Salom, <b>${escapeHtml(parentName)}</b>!\n\n`+
     `Telegram hisobingiz quyidagi farzandingiz(lar)ga bog'landi:\n`+
-    studentNames.map(s => `• <b>${s}</b>`).join('\n') + `\n\n`+
+    studentNames.map(s => `• <b>${escapeHtml(s)}</b>`).join('\n') + `\n\n`+
     `Endi farzandingizning test natijalari, dars davomati hamda to'lov cheklari ushbu botga avtomatik yetib keladi. 🎓✨`
   );
 }
@@ -323,10 +330,10 @@ export function buildPaymentReceiptMessage({
   const payDate = date ? new Date(date).toLocaleDateString('uz-UZ') : new Date().toLocaleDateString('uz-UZ');
 
   return (
-    `🧾 <b>TO'LOV QABUL QILINDI #CHEK-${receiptNumber || Date.now().toString().slice(-6)}</b>\n\n`+
-    `🎓 O'quvchi: <b>${studentName}</b>\n`+
-    (groupName ? `🏫 Guruh / Fan: <b>${groupName}</b>\n` : '') +
-    `📅 Oylik To'lov: <b>${monthYear}</b>\n`+
+    `🧾 <b>TO'LOV QABUL QILINDI #CHEK-${escapeHtml(receiptNumber || Date.now().toString().slice(-6))}</b>\n\n`+
+    `🎓 O'quvchi: <b>${escapeHtml(studentName)}</b>\n`+
+    (groupName ? `🏫 Guruh / Fan: <b>${escapeHtml(groupName)}</b>\n` : '') +
+    `📅 Oylik To'lov: <b>${escapeHtml(monthYear)}</b>\n`+
     `💰 Summa: <b>${formattedAmount} so'm</b>\n`+
     `💳 To'lov Usuli: <b>${methodLabel}</b>\n`+
     `⏱️ Sana: <b>${payDate}</b>\n\n`+
@@ -373,8 +380,8 @@ export function buildAttendanceMessage({
   else if (homework === 'partially') hwBadge = '⚠️ Qisman bajarilgan';
 
   let msg = `${statusIcon} <b>DAVOMAT HISOBOTI</b>\n\n` +
-    `${roleGreeting}<b>${studentName}</b>ning dars davomati:\n\n` +
-    (groupName ? `🏫 Guruh / Fan: <b>${groupName}</b>\n` : '') +
+    `${roleGreeting}<b>${escapeHtml(studentName)}</b>ning dars davomati:\n\n` +
+    (groupName ? `🏫 Guruh / Fan: <b>${escapeHtml(groupName)}</b>\n` : '') +
     `📅 Sana: <b>${formattedDate}</b>\n` +
     `📌 Davomat holati: <b>${statusBadge}</b>\n`;
 
@@ -383,7 +390,7 @@ export function buildAttendanceMessage({
   }
 
   if (notes && notes.trim()) {
-    msg += `📝 O'qituvchi izohi: <i>${notes.trim()}</i>\n`;
+    msg += `📝 O'qituvchi izohi: <i>${escapeHtml(notes.trim())}</i>\n`;
   }
 
   if (status === 'absent') {

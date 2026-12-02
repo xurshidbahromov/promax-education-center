@@ -50,6 +50,7 @@ export default function AdminAnnouncementsPage() {
 
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [sendingTelegramId, setSendingTelegramId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | 'banners' | 'bells' | 'active' | 'inactive'>('all');
@@ -136,7 +137,7 @@ export default function AdminAnnouncementsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setSubmitting(true);
 
     try {
       await saveAnnouncementData({
@@ -153,18 +154,19 @@ export default function AdminAnnouncementsPage() {
         expires_at: formData.expires_at || null,
       });
 
-      if (!editingId && !formData.is_featured) {
-        // Broadcast notification to dashboard bell notifications
-        await broadcastNotification(
-          formData.title,
-          formData.message,
-          formData.type,
-          formData.target_audience
-        );
-      }
+      let telegramWarning = '';
+      if (!editingId && formData.is_active) {
+        if (!formData.is_featured) {
+          // Broadcast notification to dashboard bell notifications
+          await broadcastNotification(
+            formData.title,
+            formData.message,
+            formData.type,
+            formData.target_audience
+          );
+        }
 
-      // Broadcast to Telegram Bot users (both cabinet banners and bell notifications)
-      if (!editingId) {
+        // Broadcast to Telegram Bot users (both cabinet banners and bell notifications)
         try {
           const typeEmoji = formData.type === 'error' ? '🚨' : formData.type === 'warning' ? '⚠️' : formData.type === 'success' ? '🎉' : '📢';
           const categoryTitle = formData.is_featured ? "📌 KABINET E'LONI" : "🔔 YANGI BILDIRISHNOMA";
@@ -174,7 +176,7 @@ export default function AdminAnnouncementsPage() {
 
           const telegramText = `<b>${typeEmoji} ${categoryTitle}${safeBadge}</b>\n\n<b>${safeTitle}</b>\n\n${safeMessage}\n\n<i>PROMAX Ta'lim Markazi</i>`;
 
-          await fetch('/api/telegram/send', {
+          const tgRes = await fetch('/api/telegram/send', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -184,12 +186,22 @@ export default function AdminAnnouncementsPage() {
               imageUrl: formData.image_url || undefined
             })
           });
+          if (!tgRes.ok) {
+            telegramWarning = " (lekin Telegram botga yuborishda xatolik bo'ldi)";
+          }
         } catch (botErr) {
           console.warn('Error broadcasting announcement to Telegram bot:', botErr);
+          telegramWarning = " (lekin Telegram botga yuborishda xatolik bo'ldi)";
         }
       }
 
-      toast.success(editingId ? "E'lon yangilandi" : "E'lon muvaffaqiyatli yaratildi va Telegram botga yuborildi");
+      toast.success(
+        editingId
+          ? "E'lon yangilandi"
+          : !formData.is_active
+          ? "E'lon qoralama (nofaol) sifatida saqlandi"
+          : `E'lon muvaffaqiyatli yaratildi${telegramWarning || " va Telegram botga yuborildi"}`
+      );
       queryClient.invalidateQueries({ queryKey: ['announcements'] });
       setShowModal(false);
       resetForm();
@@ -198,7 +210,7 @@ export default function AdminAnnouncementsPage() {
       console.error("Error saving announcement:", error);
       toast.error("E'lonni saqlashda xatolik: " + (error?.message || "Noma'lum xato"));
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -622,7 +634,7 @@ export default function AdminAnnouncementsPage() {
           formData={formData}
           setFormData={setFormData}
           editingId={editingId}
-          loading={loading}
+          loading={submitting}
         />
       )}
     </div>

@@ -91,10 +91,16 @@ export async function getAllAnnouncements(): Promise<Announcement[]> {
  */
 export async function getActiveStudentAnnouncements(): Promise<Announcement[]> {
   const all = await getAllAnnouncements();
-  return all.filter(a =>
-    a.is_active !== false &&
-    (a.target_audience === 'all' || a.target_audience === 'students')
-  );
+  const now = Date.now();
+  return all.filter(a => {
+    if (a.is_active === false) return false;
+    if (a.target_audience !== 'all' && a.target_audience !== 'students') return false;
+    if (a.expires_at) {
+      const exp = new Date(a.expires_at).getTime();
+      if (!Number.isNaN(exp) && exp < now) return false;
+    }
+    return true;
+  });
 }
 
 /**
@@ -161,43 +167,46 @@ export async function saveAnnouncementData(payload: {
 
   writeLocalList(list);
 
-  // Sync to Supabase
-  try {
-    const supabase = createClient();
-    const dbFields = {
-      title: payload.title,
-      message: payload.message,
-      type: payload.type,
-      priority: payload.priority,
-      target_audience: payload.target_audience,
-      is_featured: isFeatured,
-      image_url: imageUrl,
-      badge: badge,
-      is_active: payload.is_active,
-      expires_at: payload.expires_at || null,
-    };
+  // Sync to Supabase (authoritative source of truth)
+  const supabase = createClient();
+  const dbFields = {
+    title: payload.title,
+    message: payload.message,
+    type: payload.type,
+    priority: payload.priority,
+    target_audience: payload.target_audience,
+    is_featured: isFeatured,
+    image_url: imageUrl,
+    badge: badge,
+    is_active: payload.is_active,
+    expires_at: payload.expires_at || null,
+  };
 
-    if (payload.id && !payload.id.startsWith('ann_')) {
-      await supabase.from('announcements').update(dbFields).eq('id', payload.id);
-    } else {
-      const { data: inserted } = await supabase
-        .from('announcements')
-        .insert([dbFields])
-        .select('id')
-        .single();
+  if (payload.id && !payload.id.startsWith('ann_')) {
+    const { error } = await supabase.from('announcements').update(dbFields).eq('id', payload.id);
+    if (error) {
+      throw new Error(error.message || "E'lonni bazada yangilab bo'lmadi");
+    }
+  } else {
+    const { data: inserted, error } = await supabase
+      .from('announcements')
+      .insert([dbFields])
+      .select('id')
+      .single();
 
-      if (inserted?.id) {
-        const refreshed = readLocalList();
-        const idx2 = refreshed.findIndex(a => a.id === item.id);
-        if (idx2 >= 0) {
-          refreshed[idx2].id = inserted.id;
-          item.id = inserted.id;
-          writeLocalList(refreshed);
-        }
+    if (error) {
+      throw new Error(error.message || "E'lonni bazaga saqlab bo'lmadi");
+    }
+
+    if (inserted?.id) {
+      const refreshed = readLocalList();
+      const idx2 = refreshed.findIndex(a => a.id === item.id);
+      if (idx2 >= 0) {
+        refreshed[idx2].id = inserted.id;
+        item.id = inserted.id;
+        writeLocalList(refreshed);
       }
     }
-  } catch (e) {
-    console.warn('[announcements] Supabase sync skipped:', e);
   }
 
   return item;
@@ -207,33 +216,38 @@ export async function saveAnnouncementData(payload: {
  * Delete announcement.
  */
 export async function deleteAnnouncementData(id: string): Promise<void> {
+  if (!id.startsWith('ann_')) {
+    const supabase = createClient();
+    const { error } = await supabase.from('announcements').delete().eq('id', id);
+    if (error) {
+      throw new Error(error.message || "E'lonni bazadan o'chirib bo'lmadi");
+    }
+  }
+
   const updated = readLocalList().filter(a => a.id !== id);
   writeLocalList(updated);
-
-  try {
-    const supabase = createClient();
-    await supabase.from('announcements').delete().eq('id', id);
-  } catch {}
 }
 
 /**
  * Toggle active status.
  */
 export async function toggleAnnouncementActive(id: string, currentStatus: boolean): Promise<boolean> {
+  const newStatus = !currentStatus;
+
+  if (!id.startsWith('ann_')) {
+    const supabase = createClient();
+    const { error } = await supabase.from('announcements').update({ is_active: newStatus }).eq('id', id);
+    if (error) {
+      throw new Error(error.message || "Statusni bazada yangilab bo'lmadi");
+    }
+  }
+
   const list = readLocalList();
   const item = list.find(a => a.id === id);
-  const newStatus = !currentStatus;
   if (item) {
     item.is_active = newStatus;
     writeLocalList(list);
   }
-
-  try {
-    const supabase = createClient();
-    if (!id.startsWith('ann_')) {
-      await supabase.from('announcements').update({ is_active: newStatus }).eq('id', id);
-    }
-  } catch {}
 
   return newStatus;
 }

@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { getStudent, updateStudent, type Student } from "@/lib/admin-queries";
+import { cleanUzPhone } from "@/lib/phone-formatter";
+import { useQueryClient } from "@tanstack/react-query";
 import {
  ArrowLeft,
  Save,
@@ -18,6 +20,7 @@ export default function EditStudentPage() {
  const { t } = useLanguage();
  const router = useRouter();
  const params = useParams();
+ const queryClient = useQueryClient();
 
  // State
  const [student, setStudent] = useState<Student | null>(null);
@@ -67,11 +70,12 @@ export default function EditStudentPage() {
 
  try {
  const result = await updateStudent(student.id, {
- full_name: fullName,
- phone: phone
+ full_name: fullName.trim(),
+ phone: cleanUzPhone(phone) || ''
  });
 
  if (result.success) {
+ queryClient.invalidateQueries({ queryKey: ['students'] });
  setStatus('success');
  setMessage("O'zgarishlar muvaffaqiyatli saqlandi!");
  // Optionally redirect after short delay

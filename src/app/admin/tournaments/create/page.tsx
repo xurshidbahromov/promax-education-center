@@ -166,16 +166,17 @@ export default function CreateTournamentPage() {
       .map((l) => l.trim())
       .filter(Boolean);
 
-    const finalStatus = publish ? "live" : status;
+    const finalStatus = publish ? "live" : (status === "live" ? "upcoming" : status);
+    const todayIso = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().split("T")[0];
 
     const payload: Partial<AdminTournament> = {
       id: `tournament_${Date.now()}`,
       title: title.trim(),
       subject,
       description: description.trim(),
-      startDate: startDate.trim() || new Date().toLocaleDateString('uz-UZ'),
+      startDate: startDate.trim() || todayIso,
       startTime: startTime.trim(),
-      endDate: endDate.trim() || startDate.trim() || new Date().toLocaleDateString('uz-UZ'),
+      endDate: endDate.trim() || startDate.trim() || todayIso,
       endTime: endTime.trim(),
       durationMinutes: Number(durationMinutes) || 60,
       totalQuestions: questions.length,
@@ -198,7 +199,7 @@ export default function CreateTournamentPage() {
         );
         router.push("/admin/tournaments");
       } else {
-        toast.error("Musobaqa yaratishda xatolik yuz berdi");
+        toast.error(res.error || "Musobaqa yaratishda xatolik yuz berdi");
       }
     } catch (error) {
       console.error("Save tournament error:", error);

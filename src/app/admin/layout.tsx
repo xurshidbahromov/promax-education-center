@@ -77,7 +77,7 @@ export default function AdminLayout({
           return;
         }
 
-        const allowedRoles = ['admin', 'teacher', 'staff'];
+        const allowedRoles = ['admin', 'superadmin', 'teacher', 'staff'];
         if (!allowedRoles.includes(profile.role)) {
           console.warn("❌ Access DENIED - User role not allowed:", profile.role);
           router.push("/dashboard");
@@ -102,28 +102,32 @@ export default function AdminLayout({
     checkAccess();
   }, []);
 
-  // Route protection based on sub-path & role
-  useEffect(() => {
-    if (!userInfo || !authorized) return;
-
-    // Protection rules for Teacher role
+  const isRestrictedRoute = (() => {
+    if (!userInfo) return false;
     if (userInfo.role === 'teacher') {
-      const restrictedForTeacher = ['/admin/payments', '/admin/teachers', '/admin/settings', '/admin/shop'];
-      if (restrictedForTeacher.some(path => pathname.startsWith(path))) {
-        toast.error("Ushbu bo'limga faqat Bosh Admin kirishi mumkin");
-        router.push('/admin');
-      }
+      const restrictedForTeacher = [
+        '/admin/payments',
+        '/admin/teachers',
+        '/admin/settings',
+        '/admin/shop',
+        '/admin/tournaments',
+        '/admin/international',
+      ];
+      return restrictedForTeacher.some((path) => pathname.startsWith(path));
     }
-
-    // Protection rules for Staff role
     if (userInfo.role === 'staff') {
       const restrictedForStaff = ['/admin/teachers', '/admin/settings'];
-      if (restrictedForStaff.some(path => pathname.startsWith(path))) {
-        toast.error("Ushbu bo'limga faqat Bosh Admin kirishi mumkin");
-        router.push('/admin');
-      }
+      return restrictedForStaff.some((path) => pathname.startsWith(path));
     }
-  }, [pathname, userInfo, authorized]);
+    return false;
+  })();
+
+  // Route protection based on sub-path & role
+  useEffect(() => {
+    if (!userInfo || !authorized || !isRestrictedRoute) return;
+    toast.error("Ushbu bo'limga faqat Bosh Admin kirishi mumkin");
+    router.replace('/admin');
+  }, [pathname, userInfo, authorized, isRestrictedRoute, router]);
 
   // Format date on client reliably without browser locale ICU bugs (e.g. M08)
   useEffect(() => {
@@ -163,19 +167,19 @@ export default function AdminLayout({
 
   // Menu items with explicit role access permissions
   const allMenuItems = [
-    { icon: LayoutDashboard, label: "Bosh Sahifa", href: "/admin", roles: ['admin', 'teacher', 'staff'] },
-    { icon: Users, label: "O'quvchilar", href: "/admin/students", roles: ['admin', 'teacher', 'staff'] },
-    { icon: GraduationCap, label: "O'qituvchilar", href: "/admin/teachers", roles: ['admin'] },
-    { icon: Library, label: "Fanlar & Darslar", href: "/admin/courses", roles: ['admin', 'teacher', 'staff'] },
-    { icon: CalendarCheck, label: "Davomat & Vazifalar", href: "/admin/attendance", roles: ['admin', 'teacher', 'staff'] },
-    { icon: BookOpen, label: "Testlar", href: "/admin/tests", roles: ['admin', 'teacher', 'staff'] },
-    { icon: Trophy, label: "Milliy Musobaqalar", href: "/admin/tournaments", roles: ['admin', 'staff'] },
-    { icon: Globe, label: "Xalqaro Musobaqalar", href: "/admin/international", roles: ['admin', 'staff'] },
-    { icon: FileText, label: "Natijalar", href: "/admin/results", roles: ['admin', 'teacher', 'staff'] },
-    { icon: DollarSign, label: "To'lovlar", href: "/admin/payments", roles: ['admin', 'staff'] },
-    { icon: ShoppingBag, label: "Do'kon & Buyurtmalar", href: "/admin/shop", roles: ['admin', 'staff'] },
-    { icon: Bell, label: "E'lonlar", href: "/admin/announcements", roles: ['admin', 'teacher', 'staff'] },
-    { icon: Settings, label: "Sozlamalar", href: "/admin/settings", roles: ['admin'] },
+    { icon: LayoutDashboard, label: "Bosh Sahifa", href: "/admin", roles: ['admin', 'superadmin', 'teacher', 'staff'] },
+    { icon: Users, label: "O'quvchilar", href: "/admin/students", roles: ['admin', 'superadmin', 'teacher', 'staff'] },
+    { icon: GraduationCap, label: "O'qituvchilar", href: "/admin/teachers", roles: ['admin', 'superadmin'] },
+    { icon: Library, label: "Fanlar & Darslar", href: "/admin/courses", roles: ['admin', 'superadmin', 'teacher', 'staff'] },
+    { icon: CalendarCheck, label: "Davomat & Vazifalar", href: "/admin/attendance", roles: ['admin', 'superadmin', 'teacher', 'staff'] },
+    { icon: BookOpen, label: "Testlar", href: "/admin/tests", roles: ['admin', 'superadmin', 'teacher', 'staff'] },
+    { icon: Trophy, label: "Milliy Imtihonlar", href: "/admin/tournaments", roles: ['admin', 'superadmin', 'staff'] },
+    { icon: Globe, label: "Xalqaro Imtihonlar", href: "/admin/international", roles: ['admin', 'superadmin', 'staff'] },
+    { icon: FileText, label: "Natijalar", href: "/admin/results", roles: ['admin', 'superadmin', 'teacher', 'staff'] },
+    { icon: DollarSign, label: "To'lovlar", href: "/admin/payments", roles: ['admin', 'superadmin', 'staff'] },
+    { icon: ShoppingBag, label: "Do'kon & Buyurtmalar", href: "/admin/shop", roles: ['admin', 'superadmin', 'staff'] },
+    { icon: Bell, label: "E'lonlar", href: "/admin/announcements", roles: ['admin', 'superadmin', 'teacher', 'staff'] },
+    { icon: Settings, label: "Sozlamalar", href: "/admin/settings", roles: ['admin', 'superadmin'] },
   ];
 
   // Filter menu items dynamically based on current user's role
@@ -373,7 +377,7 @@ export default function AdminLayout({
         {/* Dynamic Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto custom-scrollbar">
           <RealtimeSyncEnabler />
-          {children}
+          {!isRestrictedRoute ? children : null}
         </main>
       </div>
     </div>

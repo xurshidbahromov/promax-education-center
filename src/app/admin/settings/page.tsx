@@ -69,24 +69,40 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const KEY_CATEGORY_MAP: Record<string, SettingsCategory> = {
+    site_name: 'general',
+    contact_email: 'general',
+    contact_phone: 'general',
+    maintenance_mode: 'general',
+    test_duration_default: 'test',
+    passing_score_percent: 'test',
+    allow_retakes: 'test',
+    currency: 'payment',
+    monthly_fee: 'payment',
+    email_notifications: 'notification',
+    system_notifications: 'notification',
+  };
+
   const handleSave = async () => {
+    if (loading) return;
     setSaving(true);
     try {
-      const updates = Object.keys(settings).map(key => ({
+      const now = new Date().toISOString();
+      const updates = Object.keys(settings).map((key) => ({
         key,
         value: settings[key],
-        updated_at: new Date().toISOString()
+        category: KEY_CATEGORY_MAP[key] || 'general',
+        updated_at: now,
       }));
 
-      // Try upserting settings
-      for (const update of updates) {
-        const { error } = await supabase
-          .from('platform_settings')
-          .upsert({ key: update.key, value: update.value }, { onConflict: 'key' });
+      const { error } = await supabase
+        .from('platform_settings')
+        .upsert(updates, { onConflict: 'key' });
 
-        if (error) {
-          console.warn(`Upsert error for key ${update.key}:`, error.message);
-        }
+      if (error) {
+        console.error('Upsert settings error:', error);
+        toast.error(`Sozlamalarni saqlashda xatolik: ${error.message}`);
+        return;
       }
 
       toast.success("Sozlamalar muvaffaqiyatli saqlandi!");

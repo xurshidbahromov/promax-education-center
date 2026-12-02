@@ -227,7 +227,8 @@ export default function EditInternationalTournamentPage({ params }: PageProps) {
       .map((l) => l.trim())
       .filter(Boolean);
 
-    const finalStatus = publish ? "live" : status;
+    const finalStatus = publish ? "live" : (status === "live" ? "upcoming" : status);
+    const todayIso = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().split("T")[0];
 
     const payload: Partial<InternationalTournament> = {
       id: tournamentId,
@@ -236,9 +237,9 @@ export default function EditInternationalTournamentPage({ params }: PageProps) {
       categoryLabel,
       subject,
       description: description.trim(),
-      startDate: startDate.trim() || new Date().toISOString().split("T")[0],
+      startDate: startDate.trim() || todayIso,
       startTime: startTime.trim(),
-      endDate: endDate.trim() || startDate.trim() || new Date().toISOString().split("T")[0],
+      endDate: endDate.trim() || startDate.trim() || todayIso,
       endTime: endTime.trim(),
       durationMinutes: Number(durationMinutes) || 60,
       totalQuestions: questions.length,
@@ -255,9 +256,9 @@ export default function EditInternationalTournamentPage({ params }: PageProps) {
       await saveInternationalTournament(payload);
       toast.success("O'zgarishlar muvaffaqiyatli saqlandi!");
       router.push("/admin/international");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Save error:", error);
-      toast.error("Saqlashda xatolik");
+      toast.error(error?.message || "Saqlashda xatolik yuz berdi");
     } finally {
       setSaving(false);
     }

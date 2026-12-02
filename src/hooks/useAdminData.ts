@@ -226,8 +226,19 @@ export const useSupabaseRealtimeSync = () => {
           } else if (table === 'results') {
             debouncedInvalidate('allResults', 1200);
             debouncedInvalidate('recentActivity', 1200);
+          } else if (table === 'exams') {
+            debouncedInvalidate('examsList', 1000);
+            debouncedInvalidate('allResults', 1200);
           } else if (table === 'payments') {
             debouncedInvalidate('adminStats', 1500);
+            debouncedInvalidate('expected_payments', 1000);
+          } else if (table === 'shop_items') {
+            debouncedInvalidate('shopItems', 800);
+          } else if (table === 'shop_orders') {
+            debouncedInvalidate('shopOrders', 800);
+            debouncedInvalidate('students', 1200);
+          } else if (table === 'tournaments') {
+            debouncedInvalidate('tournaments', 1000);
           } else if (table === 'group_tests') {
             debouncedInvalidate('testGroups');
             debouncedInvalidate('tests');

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createTelegramBotClient } from '@/utils/supabase/server';
+import { createClient, createTelegramBotClient } from '@/utils/supabase/server';
 import { sendMessage } from '@/lib/telegram/bot';
 import {
   buildPaymentReceiptMessage,
@@ -10,32 +10,43 @@ import {
 } from '@/lib/telegram/messages';
 import directionsData from '@/data/dtm_directions.json';
 
+const ADMIN_ROLES = ['admin', 'superadmin', 'staff', 'teacher'];
+
 export async function POST(request: NextRequest) {
   try {
-    // ── Security Check: Verify caller is authenticated or provides internal secret ──
-    const authHeader = request.headers.get('authorization') || '';
+    // ── Security Check: Verify internal secret OR real authenticated Supabase session ──
     const internalSecret = request.headers.get('x-internal-secret') || '';
     const expectedSecret = process.env.INTERNAL_NOTIFY_SECRET || process.env.TELEGRAM_BOT_TOKEN || '';
-
-    // Check if valid internal secret provided
-    const isSecretValid = internalSecret && expectedSecret && internalSecret === expectedSecret;
-
-    if (!isSecretValid) {
-      // Check if user is logged into the platform
-      const userSupabase = await createTelegramBotClient();
-      const authCookie = request.cookies.get('sb-access-token') || request.cookies.get('supabase-auth-token');
-      // If neither secret nor standard internal origin
-      const origin = request.headers.get('origin') || request.headers.get('referer') || '';
-      const host = request.headers.get('host') || '';
-      const isInternalOrigin = origin.includes(host) || origin.includes('localhost') || origin.includes('promaxedu.uz');
-
-      if (!isInternalOrigin && !authHeader.includes('Bearer')) {
-        return NextResponse.json({ error: 'Unauthorized notify request' }, { status: 401 });
-      }
-    }
+    const isSecretValid = Boolean(internalSecret && expectedSecret && internalSecret === expectedSecret);
 
     const body = await request.json();
     const { type, ...params } = body;
+
+    if (!isSecretValid) {
+      const userSupabase = await createClient();
+      const { data: { user } } = await userSupabase.auth.getUser();
+      if (!user) {
+        return NextResponse.json({ error: 'Unauthorized notify request' }, { status: 401 });
+      }
+
+      const { data: callerProfile } = await userSupabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+
+      const callerRole = callerProfile?.role || 'student';
+      const isStaffOrAdmin = ADMIN_ROLES.includes(callerRole);
+
+      if (type === 'test_result') {
+        // Students may only notify for their own test result; admins/teachers for any student
+        if (!isStaffOrAdmin && params.studentId !== user.id) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+      } else if (!isStaffOrAdmin) {
+        return NextResponse.json({ error: 'Forbidden: admin or teacher privileges required' }, { status: 403 });
+      }
+    }
 
     if (type === 'payment_receipt') {
       await handlePaymentReceipt(params);
@@ -125,12 +136,12 @@ async function handlePaymentReceipt({
     }
   }
 
-  // 7. Save web notification
+  // 7. Save web notification (type must satisfy CHECK constraint: info|success|warning|error)
   await supabase.from('notifications').insert({
     user_id: studentId,
     title: "To'lov Qabul Qilindi",
     message: `${monthYear} oyi uchun ${amount.toLocaleString('uz-UZ')} so'm to'lov qabul qilindi.`,
-    type: 'payment',
+    type: 'success',
     is_read: false,
   });
 }
@@ -215,7 +226,7 @@ async function handleAttendanceNotification({
     user_id: studentId,
     title: `Davomat: ${statusUz}`,
     message: `${date} sanasidagi ${gName ? `${gName} ` : ''}darsida davomatingiz belgilandi.`,
-    type: 'attendance',
+    type: status === 'absent' ? 'warning' : 'info',
     is_read: false,
   });
 }
@@ -327,9 +338,9 @@ async function handleDTMResultNotification({
 
   await supabase.from('notifications').insert({
     user_id: studentId,
-    title: `🏆 DTM Mock Natijasi: ${scores.total.toFixed(1)} ball`,
+    title: `DTM Mock Natijasi: ${scores.total.toFixed(1)} ball`,
     message: `${examDate} kungi DTM Mock imtihonida ${scores.total.toFixed(1)} ball to'pladingiz.`,
-    type: 'result',
+    type: 'success',
     is_read: false,
   });
 }
@@ -401,7 +412,7 @@ async function handleTestResultNotification({
     user_id: studentId,
     title: `Test Natijasi: ${score}/${maxScore} (${percentage}%)`,
     message: `"${testTitle}" testini muvaffaqiyatli yakunladingiz.`,
-    type: 'result',
+    type: 'success',
     is_read: false,
   });
 }
@@ -447,7 +458,7 @@ async function handleSystemNotification({
     user_id: userId,
     title,
     message: body,
-    type: 'system',
+    type: 'info',
     is_read: false,
   });
 }

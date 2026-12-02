@@ -108,11 +108,12 @@ export default function AdminShopPage() {
     getStudents().then(setAllStudents).catch(console.error);
   }, []);
 
-  // Split Orders into Gifts Orders vs Coin Bonus History
+  // Split Orders: Tab 1 (Actionable Gift Orders + Pending Coin Purchases) vs Tab 2 (Processed Coin/Bonus History)
   const giftOrders = useMemo(() => {
     return orders.filter(
       (o) =>
         o.item_id !== null ||
+        o.status === 'pending' ||
         (o.coins_spent > 0 && !o.notes?.toLowerCase().includes('bonus') && !o.notes?.toLowerCase().includes('coin xaridi'))
     );
   }, [orders]);
@@ -121,6 +122,7 @@ export default function AdminShopPage() {
     return orders.filter(
       (o) =>
         o.item_id === null &&
+        o.status !== 'pending' &&
         (o.notes?.toLowerCase().includes('bonus') || o.notes?.toLowerCase().includes('coin') || o.coins_spent === 0)
     );
   }, [orders]);
@@ -728,8 +730,14 @@ export default function AdminShopPage() {
                       <Sparkles size={12} />
                       <span>Promax Coin</span>
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      Muvaffaqiyatli
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                      order.status === 'cancelled'
+                        ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                        : order.status === 'pending'
+                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                    }`}>
+                      {order.status === 'cancelled' ? 'Bekor qilingan' : order.status === 'pending' ? 'Kutilmoqda' : 'Muvaffaqiyatli'}
                     </span>
                   </div>
                 </div>

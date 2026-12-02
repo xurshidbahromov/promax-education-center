@@ -79,7 +79,7 @@ export default function SubjectDetailPage({ params }: PageProps) {
         setLessons(lessonsData);
       } catch (e) {
         console.error("Failed to load subject detail:", e);
-      } fontinally: {
+      } finally {
         setLoading(false);
       }
     }
@@ -123,22 +123,23 @@ export default function SubjectDetailPage({ params }: PageProps) {
       const priceNum = typeof groupPrice === 'number' ? groupPrice : (parseInt(groupPrice) || 0);
 
       if (editingGroup) {
-        const res = await updateGroup(editingGroup.id, { name: groupName, schedule: groupSchedule, teacher_id: groupTeacherId || undefined, price: priceNum });
+        const res = await updateGroup(editingGroup.id, { name: groupName, schedule: groupSchedule, teacher_id: groupTeacherId || null, price: priceNum });
         if (res.success) {
           toast.success("Guruh yangilandi!");
           setGroupModalOpen(false);
           reloadGroups();
         } else toast.error("Xatolik: " + res.error);
       } else {
-        const res = await createGroup({ subject_id: subjectId, name: groupName, schedule: groupSchedule, teacher_id: groupTeacherId || undefined, price: priceNum });
+        const res = await createGroup({ subject_id: subjectId, name: groupName, schedule: groupSchedule, teacher_id: groupTeacherId || null, price: priceNum });
         if (res.success) {
           toast.success("Yangi guruh yaratildi!");
           setGroupModalOpen(false);
           reloadGroups();
         } else toast.error("Xatolik: " + res.error);
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error("Save group error:", e);
+      toast.error(e?.message || "Guruhni saqlashda xatolik");
     } finally {
       setGroupSaving(false);
     }

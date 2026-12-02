@@ -208,18 +208,19 @@ export default function AdminStudentsPage() {
         if (activeTab === 'enrolled' && !student.is_enrolled) return false;
         if (activeTab === 'unassigned' && student.is_enrolled) return false;
 
-        // Search Filter
+        // Search Filter (normalized phone matching)
         if (searchTerm) {
           const lower = searchTerm.toLowerCase();
+          const digits = searchTerm.replace(/\D/g, '');
           const matchesName = (student.full_name || '').toLowerCase().includes(lower);
-          const matchesPhone = (student.phone || '').includes(searchTerm);
-          const matchesParentPhone = (student.parent_phone || '').includes(searchTerm);
+          const matchesPhone = (student.phone || '').includes(searchTerm) || (digits.length >= 3 && (student.phone || '').replace(/\D/g, '').includes(digits));
+          const matchesParentPhone = (student.parent_phone || '').includes(searchTerm) || (digits.length >= 3 && (student.parent_phone || '').replace(/\D/g, '').includes(digits));
           const matchesParentName = (student.parent_name || '').toLowerCase().includes(lower);
           if (!matchesName && !matchesPhone && !matchesParentPhone && !matchesParentName) return false;
         }
 
-        // Group Filter
-        if (selectedGroup !== 'all') {
+        // Group Filter (ignore on unassigned tab)
+        if (activeTab !== 'unassigned' && selectedGroup !== 'all') {
           const inGroup = (student.groups || []).some((g) => g.id === selectedGroup);
           if (!inGroup) return false;
         }
@@ -255,6 +256,8 @@ export default function AdminStudentsPage() {
       const res = await addStudentToGroup(selectedGroupIdToAssign, assignModal.student.id);
       if (res.success) {
         queryClient.invalidateQueries({ queryKey: ['students'] });
+        queryClient.invalidateQueries({ queryKey: ['groups'] });
+        queryClient.invalidateQueries({ queryKey: ['expected_payments'] });
         getGroups().then(setAllGroups);
         toast.success("O'quvchi guruhga biriktirildi!");
         setAssignModal(null);
@@ -276,6 +279,8 @@ export default function AdminStudentsPage() {
       const res = await removeStudentFromGroup(groupId, studentId);
       if (res.success) {
         queryClient.invalidateQueries({ queryKey: ['students'] });
+        queryClient.invalidateQueries({ queryKey: ['groups'] });
+        queryClient.invalidateQueries({ queryKey: ['expected_payments'] });
         getGroups().then(setAllGroups);
         toast.success("O'quvchi guruhdan chiqarildi!");
         if (assignModal?.student?.id === studentId) {
@@ -331,8 +336,9 @@ export default function AdminStudentsPage() {
       } else {
         toast.error('Xatolik: ' + res.error);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Save student error:', err);
+      toast.error("Saqlashda xatolik: " + (err?.message || "Noma'lum xato"));
     } finally {
       setIsSavingStudent(false);
     }
@@ -363,13 +369,15 @@ export default function AdminStudentsPage() {
       if (result.success) {
         queryClient.invalidateQueries({ queryKey: ['students'] });
         queryClient.invalidateQueries({ queryKey: ['teachers'] });
+        queryClient.invalidateQueries({ queryKey: ['adminStats'] });
         toast.success(`${promoteModal.studentName} o'qituvchi etib tayinlandi!`);
         setPromoteModal(null);
       } else {
         toast.error('Xatolik: ' + result.error);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Promote error:', error);
+      toast.error("Tayinlashda xatolik: " + (error?.message || "Noma'lum xato"));
     } finally {
       setIsPromoting(false);
     }
@@ -382,6 +390,9 @@ export default function AdminStudentsPage() {
       const result = await deleteStudent(id);
       if (result.success) {
         queryClient.invalidateQueries({ queryKey: ['students'] });
+        queryClient.invalidateQueries({ queryKey: ['adminStats'] });
+        queryClient.invalidateQueries({ queryKey: ['groups'] });
+        queryClient.invalidateQueries({ queryKey: ['expected_payments'] });
         toast.success("O'quvchi muvaffaqiyatli o'chirildi");
       } else {
         toast.error('Xatolik: ' + result.error);
@@ -492,7 +503,10 @@ export default function AdminStudentsPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('unassigned')}
+          onClick={() => {
+            setActiveTab('unassigned');
+            setSelectedGroup('all');
+          }}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
             activeTab === 'unassigned'
               ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'

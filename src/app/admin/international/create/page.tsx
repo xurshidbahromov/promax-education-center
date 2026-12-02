@@ -199,7 +199,8 @@ export default function CreateInternationalTournamentPage() {
       .map((l) => l.trim())
       .filter(Boolean);
 
-    const finalStatus = publish ? "live" : status;
+    const finalStatus = publish ? "live" : (status === "live" ? "upcoming" : status);
+    const todayIso = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().split("T")[0];
 
     const payload: Partial<InternationalTournament> = {
       id: `intl_${Date.now()}`,
@@ -208,9 +209,9 @@ export default function CreateInternationalTournamentPage() {
       categoryLabel,
       subject,
       description: description.trim(),
-      startDate: startDate.trim() || new Date().toLocaleDateString('uz-UZ'),
+      startDate: startDate.trim() || todayIso,
       startTime: startTime.trim(),
-      endDate: endDate.trim() || startDate.trim() || new Date().toLocaleDateString('uz-UZ'),
+      endDate: endDate.trim() || startDate.trim() || todayIso,
       endTime: endTime.trim(),
       durationMinutes: Number(durationMinutes) || 60,
       totalQuestions: questions.length,
@@ -232,9 +233,9 @@ export default function CreateInternationalTournamentPage() {
           : "Musobaqa qoralama sifatida saqlandi!"
       );
       router.push("/admin/international");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Save tournament error:", error);
-      toast.error("Xatolik yuz berdi");
+      toast.error(error?.message || "Musobaqa yaratishda xatolik yuz berdi");
     } finally {
       setSaving(false);
     }

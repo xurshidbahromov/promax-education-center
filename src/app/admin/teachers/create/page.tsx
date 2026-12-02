@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { promoteToTeacher, getStudents, type Student } from "@/lib/admin-queries";
+import { useQueryClient } from "@tanstack/react-query";
 import {
  ArrowLeft,
  Search,
@@ -18,6 +19,7 @@ import Link from "next/link";
 export default function CreateTeacherPage() {
  const { t } = useLanguage();
  const router = useRouter();
+ const queryClient = useQueryClient();
  const [searchTerm, setSearchTerm] = useState("");
  const [students, setStudents] = useState<Student[]>([]);
  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
@@ -62,6 +64,9 @@ export default function CreateTeacherPage() {
  const result = await promoteToTeacher(selectedStudent.id);
 
  if (result.success) {
+ queryClient.invalidateQueries({ queryKey: ['teachers'] });
+ queryClient.invalidateQueries({ queryKey: ['students'] });
+ queryClient.invalidateQueries({ queryKey: ['adminStats'] });
  setStatus('success');
  setMessage(`${selectedStudent.full_name} muvaffaqiyatli o'qituvchi etib tayinlandi!`);
  setSelectedStudent(null);

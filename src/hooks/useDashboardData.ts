@@ -27,13 +27,13 @@ const CACHE_KEYS = {
 
 export async function fetchShopItemsCached(): Promise<ShopItem[]> {
   const data = await getShopItems();
-  if (data.length > 0) writeLocalCache(CACHE_KEYS.shopItems, data);
+  writeLocalCache(CACHE_KEYS.shopItems, data);
   return data;
 }
 
 export async function fetchPublishedTestsCached(): Promise<Test[]> {
   const data = await getPublishedTests({});
-  if (data.length > 0) writeLocalCache(CACHE_KEYS.publishedTests, data);
+  writeLocalCache(CACHE_KEYS.publishedTests, data);
   return data;
 }
 

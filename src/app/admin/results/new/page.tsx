@@ -24,9 +24,11 @@ import directionsData from '@/data/dtm_directions.json';
 import { getStudents, saveExamResult, getResultById, updateFullResult, type Student } from '@/lib/admin-queries';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import { useQueryClient } from '@tanstack/react-query';
 
 function NewResultContent() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const editId = searchParams.get('editId');
   const isEditMode = !!editId;
@@ -167,6 +169,9 @@ function NewResultContent() {
         );
 
         if (result.success) {
+          queryClient.invalidateQueries({ queryKey: ['allResults'] });
+          queryClient.invalidateQueries({ queryKey: ['examsList'] });
+          queryClient.invalidateQueries({ queryKey: ['recentActivity'] });
           setStatus('success');
           setMessage('Natija muvaffaqiyatli yangilandi!');
           toast.success('Natija muvaffaqiyatli yangilandi!');
@@ -188,6 +193,9 @@ function NewResultContent() {
         );
 
         if (result.success) {
+          queryClient.invalidateQueries({ queryKey: ['allResults'] });
+          queryClient.invalidateQueries({ queryKey: ['examsList'] });
+          queryClient.invalidateQueries({ queryKey: ['recentActivity'] });
           setStatus('success');
           setMessage('Natija muvaffaqiyatli saqlandi! Keyingi o\'quvchini tanlab davom etishingiz mumkin.');
           toast.success('Natija saqlandi!');

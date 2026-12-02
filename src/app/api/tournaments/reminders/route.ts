@@ -1,10 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createTelegramBotClient } from '@/utils/supabase/server';
+import { createClient, createTelegramBotClient } from '@/utils/supabase/server';
 import { notifyTournamentRegistration, sendBulkTournamentReminders } from '@/lib/telegram/notifications';
 import { checkAndSendDueReminders, ensureReminderWorkerRunning } from '@/lib/telegram/reminder-worker';
 import { recordReminderSent } from '@/lib/telegram/reminder-tracker';
 
 export const dynamic = 'force-dynamic';
+
+function hasValidInternalSecret(request: NextRequest): boolean {
+  const secret =
+    request.headers.get('x-internal-secret') ||
+    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ||
+    request.nextUrl.searchParams.get('secret') ||
+    '';
+  const expectedSecrets = [
+    process.env.CRON_SECRET,
+    process.env.INTERNAL_NOTIFY_SECRET,
+    process.env.TELEGRAM_WEBHOOK_SECRET,
+  ].filter(Boolean) as string[];
+  return Boolean(secret && expectedSecrets.some((s) => s === secret));
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,6 +29,29 @@ export async function POST(request: NextRequest) {
 
     if (!tournamentId) {
       return NextResponse.json({ error: 'tournamentId is required' }, { status: 400 });
+    }
+
+    const isSecret = hasValidInternalSecret(request);
+    if (!isSecret) {
+      const userSupabase = await createClient();
+      const { data: { user } } = await userSupabase.auth.getUser();
+      if (!user) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      const { data: caller } = await userSupabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+      const isAdmin = Boolean(caller && ['admin', 'superadmin', 'staff'].includes(caller.role));
+
+      if (mode === 'registration') {
+        if (!isAdmin && studentId !== user.id) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+      } else if (!isAdmin) {
+        return NextResponse.json({ error: 'Forbidden: admin only' }, { status: 403 });
+      }
     }
 
     const supabase = await createTelegramBotClient();
@@ -64,6 +101,22 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    if (!hasValidInternalSecret(request)) {
+      const userSupabase = await createClient();
+      const { data: { user } } = await userSupabase.auth.getUser();
+      if (!user) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      const { data: caller } = await userSupabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+      if (!caller || !['admin', 'superadmin', 'staff'].includes(caller.role)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
+
     ensureReminderWorkerRunning();
 
     const result = await checkAndSendDueReminders();

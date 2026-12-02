@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   ArrowLeft,
@@ -43,6 +44,7 @@ type Step = "basic" | "questions" | "preview";
 
 export default function CreateTestPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [currentStep, setCurrentStep] = useState<Step>("basic");
   const [saving, setSaving] = useState(false);
 
@@ -169,13 +171,15 @@ export default function CreateTestPage() {
           options: q.options || null,
           correct_answer: q.correct_answer,
           explanation: q.explanation || null,
-          points: q.points,
+          points: Math.max(1, Math.round(Number(q.points) || 1)),
           order_index: idx + 1,
           image_url: q.image_url || null
         }))
       });
 
       if (result) {
+        queryClient.invalidateQueries({ queryKey: ["tests"] });
+        queryClient.invalidateQueries({ queryKey: ["publishedTestsAll"] });
         toast.success(publish ? "Test yaratildi va nashr qilindi!" : "Test qoralama sifatida saqlandi!");
         router.push("/admin/tests");
       } else {

@@ -18,12 +18,11 @@ import {
   demoteToStudent,
   updateTeacher,
   promoteToTeacher,
-  getStudents,
   type Teacher,
   type Student
 } from '@/lib/admin-queries';
 import { useQueryClient } from '@tanstack/react-query';
-import { useTeachers, useSubjects } from '@/hooks/useAdminData';
+import { useTeachers, useSubjects, useStudents } from '@/hooks/useAdminData';
 import { formatUzPhone, cleanUzPhone } from '@/lib/phone-formatter';
 import toast from 'react-hot-toast';
 
@@ -85,7 +84,6 @@ export default function AdminTeachersPage() {
 
   // Modal 1: Add / Promote Teacher Modal state
   const [showAddModal, setShowAddModal] = useState(false);
-  const [studentsList, setStudentsList] = useState<Student[]>([]);
   const [userSearchTerm, setUserSearchTerm] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [newTeacherSubjects, setNewTeacherSubjects] = useState<string[]>([]);
@@ -100,12 +98,9 @@ export default function AdminTeachersPage() {
 
   const { data: teachers, isLoading: loading } = useTeachers();
   const { data: dbSubjects = [] } = useSubjects();
+  const { data: studentsData = [] } = useStudents();
   const teachersList: Teacher[] = teachers || [];
-
-  // Load students for promote selector
-  useEffect(() => {
-    getStudents().then(setStudentsList).catch(console.error);
-  }, []);
+  const studentsList: Student[] = studentsData || [];
 
   // Dynamic Subjects List (from Database Subjects table + Teachers existing subjects)
   const dynamicSubjects = useMemo(() => {
@@ -185,6 +180,8 @@ export default function AdminTeachersPage() {
       if (result.success) {
         queryClient.invalidateQueries({ queryKey: ['teachers'] });
         queryClient.invalidateQueries({ queryKey: ['students'] });
+        queryClient.invalidateQueries({ queryKey: ['groups'] });
+        queryClient.invalidateQueries({ queryKey: ['adminStats'] });
         toast.success("O'qituvchi maqomi olib tashlandi va o'quvchiga o'tkazildi");
       } else {
         toast.error("Xatolik: " + result.error);
@@ -271,6 +268,7 @@ export default function AdminTeachersPage() {
       if (res.success) {
         queryClient.invalidateQueries({ queryKey: ['teachers'] });
         queryClient.invalidateQueries({ queryKey: ['students'] });
+        queryClient.invalidateQueries({ queryKey: ['adminStats'] });
         toast.success("Yangi o'qituvchi muvaffaqiyatli tayinlandi! 👨‍🏫");
         setShowAddModal(false);
       } else {

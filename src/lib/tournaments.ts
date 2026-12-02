@@ -205,6 +205,47 @@ export async function saveAdminTournament(
   tournament: Partial<AdminTournament>
 ): Promise<{ success: boolean; data?: any; error?: string }> {
   const id = tournament.id || `tourn_${Date.now()}`;
+
+  // Safe partial update path (e.g., status toggle) — never overwrite questions/metadata with defaults!
+  if (tournament.id && tournament.title === undefined && tournament.questions === undefined) {
+    try {
+      const res = await fetch('/api/tournaments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'national',
+          id: tournament.id,
+          status: tournament.status,
+        }),
+      });
+      const resJson = await res.json().catch(() => ({}));
+      if (res.ok && resJson.success && resJson.data) {
+        if (typeof window !== 'undefined') {
+          try {
+            const local = localStorage.getItem('promax_tournaments_v3');
+            if (local) {
+              const list: AdminTournament[] = JSON.parse(local);
+              const updated = list.map((t) =>
+                t.id === id ? { ...t, status: resJson.data.status } : t
+              );
+              localStorage.setItem('promax_tournaments_v3', JSON.stringify(updated));
+            }
+          } catch {}
+        }
+        return { success: true, data: resJson.data };
+      }
+      return {
+        success: false,
+        error: resJson.error || "Holatni yangilab bo'lmadi",
+      };
+    } catch (apiErr: any) {
+      return {
+        success: false,
+        error: apiErr?.message || 'Server bilan ulanishda xatolik yuz berdi',
+      };
+    }
+  }
+
   const fullTournament: AdminTournament = {
     id,
     title: tournament.title || "Yangi Musobaqa",
@@ -217,7 +258,7 @@ export async function saveAdminTournament(
     endTime: tournament.endTime || "18:00",
     durationMinutes: tournament.durationMinutes || 60,
     totalQuestions: tournament.questions?.length || tournament.totalQuestions || 0,
-    entryCoins: tournament.entryCoins || 0,
+    entryCoins: tournament.entryCoins ?? 0,
     prizePool: tournament.prizePool || "Diplom",
     topPrizes: tournament.topPrizes || [],
     rules: tournament.rules || [],
@@ -267,10 +308,35 @@ export async function saveAdminTournament(
 
 // ── DELETE TOURNAMENT ──
 export async function deleteAdminTournament(id: string): Promise<{ success: boolean; error?: string }> {
+  let apiDeleted = false;
+  let lastError: string | undefined;
+
   try {
-    await fetch(`/api/tournaments?type=national&id=${id}`, { method: 'DELETE' });
-  } catch (apiErr) {
+    const res = await fetch(`/api/tournaments?type=national&id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.success !== false) {
+      apiDeleted = true;
+    } else {
+      lastError = json?.error || `HTTP ${res.status}`;
+    }
+  } catch (apiErr: any) {
+    lastError = apiErr?.message;
     console.error('Delete tournament API error:', apiErr);
+  }
+
+  if (!apiDeleted) {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from('tournaments').delete().eq('id', id);
+      if (!error) apiDeleted = true;
+      else lastError = error.message;
+    } catch (err: any) {
+      lastError = err?.message;
+    }
+  }
+
+  if (!apiDeleted) {
+    return { success: false, error: lastError || "O'chirishda xatolik yuz berdi" };
   }
 
   if (typeof window !== 'undefined') {
@@ -282,11 +348,6 @@ export async function deleteAdminTournament(id: string): Promise<{ success: bool
       } catch (e) {}
     }
   }
-
-  try {
-    const supabase = createClient();
-    await supabase.from('tournaments').delete().eq('id', id);
-  } catch (err) {}
 
   return { success: true };
 }
@@ -305,8 +366,9 @@ export async function duplicateAdminTournament(id: string): Promise<AdminTournam
     created_at: new Date().toISOString()
   };
 
-  await saveAdminTournament(duplicated);
-  return duplicated;
+  const res = await saveAdminTournament(duplicated);
+  if (!res.success) return null;
+  return res.data || duplicated;
 }
 
 // ── REGISTRATION MANAGEMENT ──

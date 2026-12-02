@@ -10,7 +10,7 @@ interface TournamentModalProps {
   isOpen: boolean;
   onClose: () => void;
   tournament?: AdminTournament | null;
-  onSave: (tournament: Partial<AdminTournament>) => void;
+  onSave: (tournament: Partial<AdminTournament>) => void | Promise<void>;
 }
 
 const SUBJECT_OPTIONS = [
@@ -61,7 +61,7 @@ export default function TournamentModal({
       setEndTime(tournament.endTime || "18:00");
       setDurationMinutes(tournament.durationMinutes || 60);
       setTotalQuestions(tournament.totalQuestions || 30);
-      setEntryCoins(tournament.entryCoins || 50);
+      setEntryCoins(tournament.entryCoins ?? 50);
       setPrizePool(tournament.prizePool || "");
       setTopPrizesText((tournament.topPrizes || []).join("\n"));
       setRulesText((tournament.rules || []).join("\n"));
@@ -92,7 +92,7 @@ export default function TournamentModal({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
       setError("Iltimos, musobaqa nomini kiriting!");
@@ -131,12 +131,18 @@ export default function TournamentModal({
       topPrizes: topPrizes.length > 0 ? topPrizes : ["Top o'rinlar uchun mukofotlar"],
       rules: rules.length > 0 ? rules : ["Musobaqa qoidalariga rioya qiling."],
       status,
-      participantsCount: tournament?.participantsCount || 0
+      participantsCount: tournament?.participantsCount || 0,
+      ...(tournament?.questions ? { questions: tournament.questions } : {})
     };
 
-    onSave(payload);
-    setLoading(false);
-    onClose();
+    try {
+      await Promise.resolve(onSave(payload));
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || "Saqlashda xatolik yuz berdi");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

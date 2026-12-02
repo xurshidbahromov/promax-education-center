@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
         .eq('id', user.id)
         .single();
 
-      if (!profile || !['admin', 'teacher'].includes(profile.role)) {
+      if (!profile || !['admin', 'superadmin', 'staff', 'teacher'].includes(profile.role)) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     }
@@ -51,6 +51,8 @@ export async function POST(request: NextRequest) {
         profilesQuery = profilesQuery.eq('role', 'student');
       } else if (targetAudience === 'teachers') {
         profilesQuery = profilesQuery.eq('role', 'teacher');
+      } else if (targetAudience === 'admin') {
+        profilesQuery = profilesQuery.in('role', ['admin', 'superadmin', 'staff']);
       }
 
       const { data: profiles } = await profilesQuery;

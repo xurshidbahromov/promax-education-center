@@ -33,8 +33,8 @@ export function useExpectedPayments(monthYear: string, subjectId?: string, group
   const supabase = createClient();
 
   const fetcher = async () => {
-    // 1. Fetch all groups and their students
-    let groupsQuery = supabase
+    // 1. Fetch all active groups and their students
+    const groupsQuery = supabase
       .from('groups')
       .select(`
         id, name, price, 
@@ -43,7 +43,8 @@ export function useExpectedPayments(monthYear: string, subjectId?: string, group
           student_id,
           student:profiles!group_students_student_id_fkey(id, full_name, phone)
         )
-      `);
+      `)
+      .eq('status', 'active');
       
     const { data: groupsData, error: groupsError } = await groupsQuery;
     if (groupsError) throw groupsError;
@@ -101,7 +102,7 @@ export function useExpectedPayments(monthYear: string, subjectId?: string, group
     // 4. Apply status filter
     if (statusFilter && statusFilter !== 'all') {
       expected = expected.filter(e => {
-        if (statusFilter === 'unpaid') return !e.payment;
+        if (statusFilter === 'unpaid') return !e.payment || e.payment.status === 'pending';
         if (statusFilter === 'paid') return e.payment?.status === 'completed';
         if (statusFilter === 'partial') return e.payment?.status === 'partial';
         return true;
@@ -125,6 +126,7 @@ export function useExpectedPayments(monthYear: string, subjectId?: string, group
   });
 
   const mutate = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['adminStats'] });
     return queryClient.invalidateQueries({ queryKey: ['expected_payments'] });
   }, [queryClient]);
 
@@ -153,7 +155,7 @@ export async function processPayment(
     .eq('student_id', studentId)
     .eq('group_id', groupId)
     .eq('month_year', monthYear)
-    .single();
+    .maybeSingle();
 
   if (existing) {
     // Update

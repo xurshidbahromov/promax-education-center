@@ -25,8 +25,36 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { studentId, coinsToAdd, orderId, status } = body;
 
-    if (!studentId || typeof coinsToAdd !== 'number' || coinsToAdd <= 0) {
-      return NextResponse.json({ error: 'studentId and positive coinsToAdd required' }, { status: 400 });
+    if (
+      !studentId ||
+      typeof coinsToAdd !== 'number' ||
+      !Number.isFinite(coinsToAdd) ||
+      coinsToAdd <= 0 ||
+      coinsToAdd > 1_000_000
+    ) {
+      return NextResponse.json({ error: 'studentId and valid positive coinsToAdd required' }, { status: 400 });
+    }
+    const safeCoins = Math.round(coinsToAdd);
+
+    // 0. If approving an existing shop_orders purchase, atomically claim it while pending (prevents double credit)
+    if (orderId) {
+      const { data: claimedOrder, error: claimErr } = await supabase
+        .from('shop_orders')
+        .update({ status: status || 'delivered' })
+        .eq('id', orderId)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
+
+      if (claimErr) {
+        return NextResponse.json({ error: claimErr.message }, { status: 500 });
+      }
+      if (!claimedOrder) {
+        return NextResponse.json(
+          { error: "Bu buyurtma allaqachon ko'rib chiqilgan yoki bekor qilingan" },
+          { status: 409 }
+        );
+      }
     }
 
     // 1. Fetch student current profile
@@ -41,49 +69,46 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Atomic update of coins via Postgres RPC or fallback
-    let newBalance = (profile.coins || 0) + coinsToAdd;
+    let newBalance = (profile.coins || 0) + safeCoins;
     const { data: rpcBalance, error: rpcErr } = await supabase.rpc('increment_student_coins', {
       p_student_id: studentId,
-      p_amount: coinsToAdd,
+      p_amount: safeCoins,
     });
 
     if (!rpcErr && typeof rpcBalance === 'number') {
       newBalance = rpcBalance;
     } else {
-      // Fallback if RPC is not yet executed in database
       const { error: uErr } = await supabase
         .from('profiles')
         .update({ coins: newBalance, updated_at: new Date().toISOString() })
         .eq('id', studentId);
 
       if (uErr) {
+        if (orderId) {
+          await supabase.from('shop_orders').update({ status: 'pending' }).eq('id', orderId);
+        }
         console.error('[Credit Coins API] DB update error:', uErr);
         return NextResponse.json({ error: uErr.message }, { status: 500 });
       }
     }
 
-    // 3. Update shop order status if orderId provided, or record bonus transaction
-    if (orderId) {
-      await supabase
-        .from('shop_orders')
-        .update({ status: status || 'delivered' })
-        .eq('id', orderId);
-    } else {
+    // 3. Record bonus transaction when not tied to an existing order
+    if (!orderId) {
       await supabase.from('shop_orders').insert({
         student_id: studentId,
         coins_spent: 0,
         status: 'delivered',
-        notes: body.reason ? `Bonus (${body.reason}): +${coinsToAdd} coin` : `Bonus: +${coinsToAdd} coin`
+        notes: body.reason ? `Bonus (${body.reason}): +${safeCoins} coin` : `Bonus: +${safeCoins} coin`
       });
     }
 
-    // 4. Send in-app notification to student
+    // 4. Send in-app notification to student (type satisfies CHECK constraint)
     try {
       await supabase.from('notifications').insert({
         user_id: studentId,
-        title: "Coin balansingiz to'ldirildi! 💎",
-        message: `Hisobingizga ${coinsToAdd} coin muvaffaqiyatli qo'shildi. Yangi balansingiz: ${newBalance} coin.`,
-        type: 'coin_credit',
+        title: "Coin balansingiz to'ldirildi!",
+        message: `Hisobingizga ${safeCoins} coin muvaffaqiyatli qo'shildi. Yangi balansingiz: ${newBalance} coin.`,
+        type: 'success',
         is_read: false
       });
     } catch (nErr) {
@@ -93,7 +118,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       newBalance,
-      coinsAdded: coinsToAdd,
+      coinsAdded: safeCoins,
       studentName: profile.full_name
     });
   } catch (error: any) {

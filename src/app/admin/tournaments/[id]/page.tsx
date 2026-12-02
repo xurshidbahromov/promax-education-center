@@ -31,6 +31,7 @@ import {
   saveAdminTournament,
   deleteAdminTournament
 } from "@/lib/admin-queries";
+import { getTournamentLeaderboard, type TournamentLeaderboardEntry } from "@/lib/tournaments";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -40,6 +41,7 @@ export default function TournamentDetailPage({ params }: PageProps) {
   const { id: tournamentId } = use(params);
   const router = useRouter();
   const [tournament, setTournament] = useState<AdminTournament | null>(null);
+  const [leaderboard, setLeaderboard] = useState<TournamentLeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"questions" | "rules" | "results">("questions");
   const [expandedQ, setExpandedQ] = useState<string | null>(null);
@@ -52,8 +54,12 @@ export default function TournamentDetailPage({ params }: PageProps) {
   const loadTournament = async () => {
     setLoading(true);
     try {
-      const data = await getTournamentById(tournamentId);
+      const [data, board] = await Promise.all([
+        getTournamentById(tournamentId),
+        getTournamentLeaderboard(tournamentId).catch(() => [])
+      ]);
       setTournament(data);
+      setLeaderboard(board || []);
     } catch (err) {
       console.error("Error loading tournament detail:", err);
       toast.error("Musobaqa ma'lumotlarini yuklashda xatolik");
@@ -458,10 +464,61 @@ export default function TournamentDetailPage({ params }: PageProps) {
       {/* ── TAB 3: RESULTS ── */}
       {activeTab === "results" && (
         <div className="space-y-4">
-          <div className="py-16 text-center bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl border border-dashed border-slate-200 dark:border-slate-800">
-            <BarChart3 className="mx-auto text-slate-300 dark:text-slate-700 mb-3" size={48} />
-            <p className="text-slate-500 text-sm font-semibold">Hali hech kim bu musobaqani topshirmagan</p>
-          </div>
+          {leaderboard.length === 0 ? (
+            <div className="py-16 text-center bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl border border-dashed border-slate-200 dark:border-slate-800">
+              <BarChart3 className="mx-auto text-slate-300 dark:text-slate-700 mb-3" size={48} />
+              <p className="text-slate-500 text-sm font-semibold">Hali hech kim bu musobaqani topshirmagan</p>
+            </div>
+          ) : (
+            <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border border-slate-200/60 dark:border-slate-800/60 rounded-3xl overflow-hidden shadow-sm">
+              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Trophy className="text-amber-500" size={18} />
+                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    Musobaqa Reytingi ({leaderboard.length} nafar ishtirokchi)
+                  </h3>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/80 dark:bg-slate-800/40 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                      <th className="py-3 px-4">#</th>
+                      <th className="py-3 px-4">O'quvchi</th>
+                      <th className="py-3 px-4">Ball</th>
+                      <th className="py-3 px-4">Foiz</th>
+                      <th className="py-3 px-4">Sarflangan vaqt</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
+                    {leaderboard.map((entry, idx) => {
+                      const mins = Math.floor((entry.time_spent_seconds || 0) / 60);
+                      const secs = (entry.time_spent_seconds || 0) % 60;
+                      return (
+                        <tr key={entry.id || idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                          <td className="py-3 px-4 font-black text-slate-700 dark:text-slate-200">
+                            {entry.rank || idx + 1}
+                          </td>
+                          <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-100">
+                            {entry.student_name || "O'quvchi"}
+                          </td>
+                          <td className="py-3 px-4 font-black text-emerald-600 dark:text-emerald-400">
+                            {entry.score} / {entry.max_score}
+                          </td>
+                          <td className="py-3 px-4 font-bold text-slate-600 dark:text-slate-300">
+                            {entry.percentage}%
+                          </td>
+                          <td className="py-3 px-4 text-slate-500 font-medium">
+                            {mins} daq {secs} son
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

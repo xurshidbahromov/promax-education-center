@@ -1,10 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createTelegramBotClient } from '@/utils/supabase/server';
+import { createClient, createTelegramBotClient } from '@/utils/supabase/server';
 import { sendMessage } from '@/lib/telegram/bot';
 import { buildAttendanceMessage } from '@/lib/telegram/messages';
 
 export async function POST(request: NextRequest) {
   try {
+    // Verify authenticated admin/staff/teacher session
+    const userSupabase = await createClient();
+    const { data: { user } } = await userSupabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const { data: callerProfile } = await userSupabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+    if (!callerProfile || !['admin', 'superadmin', 'staff', 'teacher'].includes(callerProfile.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const supabase = await createTelegramBotClient();
     const body = await request.json();
     const { groupId, groupName, studentId, studentName, date, status, homework } = body;

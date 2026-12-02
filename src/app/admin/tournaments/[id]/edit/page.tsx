@@ -204,16 +204,17 @@ export default function EditTournamentPage({ params }: PageProps) {
       .map((l) => l.trim())
       .filter(Boolean);
 
-    const finalStatus = publish ? "live" : status;
+    const finalStatus = publish ? "live" : (status === "live" ? "upcoming" : status);
+    const todayIso = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().split("T")[0];
 
     const payload: Partial<AdminTournament> = {
       id: tournamentId,
       title: title.trim(),
       subject,
       description: description.trim(),
-      startDate: startDate.trim() || new Date().toLocaleDateString('uz-UZ'),
+      startDate: startDate.trim() || todayIso,
       startTime: startTime.trim(),
-      endDate: endDate.trim() || startDate.trim() || new Date().toLocaleDateString('uz-UZ'),
+      endDate: endDate.trim() || startDate.trim() || todayIso,
       endTime: endTime.trim(),
       durationMinutes: Number(durationMinutes) || 60,
       totalQuestions: questions.length,
@@ -231,7 +232,7 @@ export default function EditTournamentPage({ params }: PageProps) {
         toast.success("Musobaqa muvaffaqiyatli saqlandi!");
         router.push(`/admin/tournaments/${tournamentId}`);
       } else {
-        toast.error("Musobaqa saqlashda xatolik yuz berdi");
+        toast.error(res.error || "Musobaqa saqlashda xatolik yuz berdi");
       }
     } catch (error) {
       console.error("Save tournament error:", error);

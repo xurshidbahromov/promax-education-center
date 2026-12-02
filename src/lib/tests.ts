@@ -807,23 +807,23 @@ export async function duplicateTest(testId: string): Promise<string | null> {
  return null;
  }
 
- // 3. Create new test (without id and with modified title)
- const { data: newTest, error: newTestError } = await supabase
- .from('tests')
- .insert({
- title: `${originalTest.title} (Nusxa)`,
- description: originalTest.description,
- subject: originalTest.subject,
- test_type: originalTest.test_type,
- difficulty_level: originalTest.difficulty_level,
- duration_minutes: originalTest.duration_minutes,
- total_questions: originalTest.total_questions,
- max_score: originalTest.max_score,
- is_published: false, // New copy is draft by default
- created_by: originalTest.created_by
- })
- .select()
- .single();
+  // 3. Create new test (without id and with modified title)
+  const { data: newTest, error: newTestError } = await supabase
+    .from('tests')
+    .insert({
+      title: `${originalTest.title} (Nusxa)`,
+      description: originalTest.description,
+      subject: originalTest.subject,
+      test_type: originalTest.test_type,
+      difficulty_level: originalTest.difficulty_level,
+      duration_minutes: originalTest.duration_minutes,
+      total_questions: originalTest.total_questions,
+      passing_score: originalTest.passing_score ?? 60,
+      is_published: false, // New copy is draft by default
+      created_by: originalTest.created_by
+    })
+    .select()
+    .single();
 
  if (newTestError || !newTest) {
  console.error('Error creating new test:', newTestError);
@@ -1017,42 +1017,15 @@ export async function getTestGroups(testId: string): Promise<GroupTest[]> {
 }
 
 /**
- * Upload an image for a test question
+ * Upload an optimized image for a test/tournament question (compressed WebP -> Storage CDN)
  */
 export async function uploadQuestionImage(file: File): Promise<string | null> {
   try {
-    const supabase = createClient();
-    const fileExt = file.name.split('.').pop() || 'png';
-    const fileName = `question_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-    const filePath = `questions/${fileName}`;
-
-    // Attempt upload to Supabase storage 'test-images'
-    const { error: uploadError } = await supabase.storage
-      .from('test-images')
-      .upload(filePath, file, { upsert: true });
-
-    if (!uploadError) {
-      const { data } = supabase.storage.from('test-images').getPublicUrl(filePath);
-      return data.publicUrl;
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("Rasm hajmi 5MB dan kichik bo'lishi kerak");
     }
-
-    // Try fallback bucket 'avatars'
-    const { error: fallbackError } = await supabase.storage
-      .from('avatars')
-      .upload(filePath, file, { upsert: true });
-
-    if (!fallbackError) {
-      const { data } = supabase.storage.from('avatars').getPublicUrl(filePath);
-      return data.publicUrl;
-    }
-
-    // Base64 fallback if storage bucket is not created
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(file);
-    });
+    const { uploadOptimizedImage } = await import('@/lib/image-upload');
+    return await uploadOptimizedImage(file, 'questions');
   } catch (err) {
     console.error("Error uploading question image:", err);
     return null;

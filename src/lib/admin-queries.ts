@@ -65,7 +65,7 @@ export async function getTeachers(searchTerm: string = ""): Promise<Teacher[]> {
     return (basicData || []).map(profile => ({
       ...profile,
       joined_date: profile.created_at,
-      subjects: profile.settings?.subjects || ['Matematika'],
+      subjects: profile.settings?.subjects || [],
       total_tests: 0,
       groups_count: 0,
       students_count: 0,
@@ -93,7 +93,7 @@ export async function getTeachers(searchTerm: string = ""): Promise<Teacher[]> {
     return {
       ...profile,
       joined_date: profile.created_at,
-      subjects: allSubjects.length > 0 ? allSubjects : ['Matematika'],
+      subjects: allSubjects,
       total_tests: 0,
       groups_count: rawGroups.length,
       students_count: totalStudents,
@@ -128,64 +128,73 @@ export async function getTeacher(id: string): Promise<Teacher | null> {
 
 // Update Teacher
 export async function updateTeacher(id: string, updates: { full_name: string; phone: string; subjects: string[] }): Promise<{ success: boolean; error?: string }> {
- const supabase = createClient();
+  const supabase = createClient();
 
- // 1. Get current settings to merge
- const { data: profile } = await supabase.from('profiles').select('settings').eq('id', id).single();
- const currentSettings = profile?.settings || {};
+  // 1. Get current settings safely (abort on error so we never wipe existing settings keys)
+  const { data: profile, error: fetchErr } = await supabase.from('profiles').select('settings').eq('id', id).single();
+  if (fetchErr) {
+    return { success: false, error: fetchErr.message };
+  }
+  const currentSettings = profile?.settings || {};
 
- const { error } = await supabase
- .from('profiles')
- .update({
- full_name: updates.full_name,
- phone: updates.phone,
- settings: {
- ...currentSettings,
- subjects: updates.subjects
- }
- })
- .eq('id', id);
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      full_name: updates.full_name,
+      phone: updates.phone,
+      settings: {
+        ...currentSettings,
+        subjects: updates.subjects
+      }
+    })
+    .eq('id', id);
 
- if (error) {
- return { success: false, error: error.message };
- }
+  if (error) {
+    return { success: false, error: error.message };
+  }
 
- return { success: true };
+  return { success: true };
 }
 
-// Demote Teacher (Delete)
+// Demote Teacher (also unassigns from groups so demoted users lose group payment read access)
 export async function demoteTeacher(id: string): Promise<{ success: boolean; error?: string }> {
- const supabase = createClient();
+  const supabase = createClient();
 
- const { error } = await supabase
- .from('profiles')
- .update({ role: 'student' })
- .eq('id', id);
+  const { error } = await supabase
+    .from('profiles')
+    .update({ role: 'student' })
+    .eq('id', id);
 
- if (error) {
- return { success: false, error: error.message };
- }
+  if (error) {
+    return { success: false, error: error.message };
+  }
 
- return { success: true };
+  await supabase
+    .from('groups')
+    .update({ teacher_id: null })
+    .eq('teacher_id', id);
+
+  return { success: true };
 }
 
 // Promote user to teacher (by ID)
 export async function promoteToTeacher(userId: string, subjects: string[] = []): Promise<{ success: boolean; error?: string }> {
   const supabase = createClient();
 
-  // First get current profile to preserve other settings
-  const { data: profile } = await supabase.from('profiles').select('settings').eq('id', userId).single();
+  const { data: profile, error: fetchErr } = await supabase.from('profiles').select('settings').eq('id', userId).single();
+  if (fetchErr) {
+    return { success: false, error: fetchErr.message };
+  }
   const currentSettings = profile?.settings || {};
-  
+
   const newSettings = {
     ...currentSettings,
     subjects: subjects
   };
 
-  // Update role and settings
   const { error: updateError } = await supabase
     .from('profiles')
-    .update({ 
+    .update({
       role: 'teacher',
       settings: newSettings
     })
@@ -198,8 +207,13 @@ export async function promoteToTeacher(userId: string, subjects: string[] = []):
   return { success: true };
 }
 
+function sanitizePostgrestSearch(term: string): string {
+  return term.replace(/[,()\\]/g, ' ').trim();
+}
+
 export async function getStudents(searchTerm: string = ""): Promise<Student[]> {
   const supabase = createClient();
+  const cleanSearch = sanitizePostgrestSearch(searchTerm);
 
   let query = supabase
     .from('profiles')
@@ -214,23 +228,27 @@ export async function getStudents(searchTerm: string = ""): Promise<Student[]> {
         )
       )
     `)
-    .neq('role', 'teacher')
-    .neq('role', 'admin')
+    .eq('role', 'student')
     .order('created_at', { ascending: false });
 
-  if (searchTerm) {
-    query = query.or(`full_name.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%,parent_phone.ilike.%${searchTerm}%,parent_name.ilike.%${searchTerm}%`);
+  if (cleanSearch) {
+    query = query.or(`full_name.ilike.%${cleanSearch}%,phone.ilike.%${cleanSearch}%,parent_phone.ilike.%${cleanSearch}%,parent_name.ilike.%${cleanSearch}%`);
   }
 
   const { data, error } = await query;
 
   if (error) {
-    const { data: basicData, error: basicError } = await supabase
+    let basicQuery = supabase
       .from('profiles')
       .select('*')
-      .neq('role', 'teacher')
-      .neq('role', 'admin')
+      .eq('role', 'student')
       .order('created_at', { ascending: false });
+
+    if (cleanSearch) {
+      basicQuery = basicQuery.or(`full_name.ilike.%${cleanSearch}%,phone.ilike.%${cleanSearch}%`);
+    }
+
+    const { data: basicData, error: basicError } = await basicQuery;
 
     if (basicError) {
       console.error('Error fetching students:', basicError);
@@ -385,39 +403,39 @@ export async function getExamsList(): Promise<any[]> {
 export async function deleteExam(examId: string, examTitle?: string): Promise<{ success: boolean; error?: string }> {
   const supabase = createClient();
   try {
-    // 1. Delete associated results by exam_id
+    // 1. Delete associated results & exam by exam_id (safe single-exam deletion)
     if (examId && !examId.includes('___')) {
-      await supabase
+      const { error: resErr } = await supabase
         .from('results')
         .delete()
         .eq('exam_id', examId);
+      if (resErr) return { success: false, error: resErr.message };
 
-      await supabase
+      const { error: exErr } = await supabase
         .from('exams')
         .delete()
         .eq('id', examId);
+      if (exErr) return { success: false, error: exErr.message };
+
+      return { success: true };
     }
 
-    // 2. If examTitle is provided or examId was an aggregate key, delete by exam title
+    // 2. Fallback: aggregate key (examTitle___examDate) or title-only delete
     if (examTitle) {
-      // Find exam by title first to get id if needed
-      const { data: foundExams } = await supabase
-        .from('exams')
-        .select('id')
-        .eq('title', examTitle);
+      const datePart = examId && examId.includes('___') ? examId.split('___')[1] : undefined;
+      let findQuery = supabase.from('exams').select('id').eq('title', examTitle);
+      if (datePart) {
+        findQuery = findQuery.eq('date', datePart);
+      }
+      const { data: foundExams, error: findErr } = await findQuery;
+      if (findErr) return { success: false, error: findErr.message };
 
       if (foundExams && foundExams.length > 0) {
-        for (const ex of foundExams) {
-          await supabase
-            .from('results')
-            .delete()
-            .eq('exam_id', ex.id);
-
-          await supabase
-            .from('exams')
-            .delete()
-            .eq('id', ex.id);
-        }
+        const ids = foundExams.map((ex: any) => ex.id);
+        const { error: rErr } = await supabase.from('results').delete().in('exam_id', ids);
+        if (rErr) return { success: false, error: rErr.message };
+        const { error: eErr } = await supabase.from('exams').delete().in('id', ids);
+        if (eErr) return { success: false, error: eErr.message };
       }
     }
 
@@ -439,7 +457,7 @@ export async function saveExamResult(
   const supabase = createClient();
 
   try {
-    // 1. Find or Create Exam
+    // 1. Find or Create Exam (match both title AND date so different dates don't merge)
     let examId = customExamId;
     if (!examId) {
       const examTitleToFind = customExamTitle || `DTM Mock Exam (${examDate})`;
@@ -447,6 +465,7 @@ export async function saveExamResult(
         .from('exams')
         .select('id')
         .eq('title', examTitleToFind)
+        .eq('date', examDate)
         .limit(1);
 
       if (existingExams && existingExams.length > 0) {
@@ -753,8 +772,7 @@ export async function getAdminStats() {
       supabase
         .from('profiles')
         .select('*', { count: 'exact', head: true })
-        .neq('role', 'teacher')
-        .neq('role', 'admin'),
+        .eq('role', 'student'),
       supabase
         .from('profiles')
         .select('*', { count: 'exact', head: true })
@@ -825,7 +843,7 @@ export async function getRecentActivity() {
  ...(recentResults || []).map((r: any) => ({
  id: r.id,
  user: r.student?.full_name || 'Unknown Student',
- action: `Imtihon topshirdi (${r.total_score.toFixed(1)} ball)`,
+ action: `Imtihon topshirdi (${Number(r.total_score || 0).toFixed(1)} ball)`,
  date: r.created_at,
  status: 'Result', // for badge color
  type: 'exam'
@@ -927,7 +945,7 @@ export async function getGroup(id: string): Promise<Group | null> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("groups")
-    .select("*, subject:subjects(title), teacher:profiles!groups_teacher_id_fkey(full_name, email)")
+    .select("*, subject:subjects(title), teacher:profiles!groups_teacher_id_fkey(full_name, phone)")
     .eq("id", id).single();
   if (error) return null;
   return data;
@@ -935,7 +953,7 @@ export async function getGroup(id: string): Promise<Group | null> {
 
 export async function createGroup(groupData: {
   name: string; subject_id: string; description?: string;
-  max_students?: number; schedule?: string; teacher_id?: string;
+  max_students?: number; schedule?: string; teacher_id?: string | null;
   price?: number;
 }): Promise<{ success: boolean; error?: string; id?: string }> {
   const supabase = createClient();
@@ -946,7 +964,7 @@ export async function createGroup(groupData: {
 
 export async function updateGroup(
   id: string,
-  updates: Partial<{ name: string; description: string; max_students: number; schedule: string; teacher_id: string; status: "active" | "archived", price: number }>
+  updates: Partial<{ name: string; description: string; max_students: number; schedule: string; teacher_id: string | null; status: "active" | "archived", price: number }>
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = createClient();
   const { error } = await supabase.from("groups").update(updates).eq("id", id);
@@ -1209,16 +1227,25 @@ export interface VideoLesson {
 
 export async function getSubjectLessons(subjectId: string): Promise<VideoLesson[]> {
   const supabase = createClient();
-  const { data } = await supabase.from('lessons').select('*').eq('subject_id', subjectId);
-  return (data || []).map((l: any) => ({
-    id: l.id,
-    subject_id: l.subject_id,
-    title: l.title,
-    description: l.description || null,
-    video_url: l.video_url || '',
-    duration: '15 min',
-    created_at: l.created_at
-  }));
+  const { data } = await supabase
+    .from('lessons')
+    .select('*, materials(id, type, url)')
+    .eq('subject_id', subjectId)
+    .order('order_num', { ascending: true });
+
+  return (data || []).map((l: any) => {
+    const mats = Array.isArray(l.materials) ? l.materials : [];
+    const videoMat = mats.find((m: any) => m.type === 'video' && m.url) || mats.find((m: any) => m.url);
+    return {
+      id: l.id,
+      subject_id: l.subject_id,
+      title: l.title,
+      description: l.description || null,
+      video_url: videoMat?.url || l.video_url || '',
+      duration: l.description && l.description.length <= 24 ? l.description : '15 min',
+      created_at: l.created_at
+    };
+  });
 }
 
 export const assignStudentToGroup = addStudentToGroup;
@@ -1254,6 +1281,7 @@ export async function getAdminTournamentComments(): Promise<AdminTournamentComme
     const { data, error } = await supabase
       .from('tournament_comments')
       .select('*')
+      .eq('category', 'olympiad')
       .order('created_at', { ascending: false });
     
     if (!error && data) {
@@ -1264,12 +1292,16 @@ export async function getAdminTournamentComments(): Promise<AdminTournamentComme
 }
 
 export async function deleteAdminTournamentComment(id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/tournament-comments?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (res.ok) return { success: true };
+  } catch {}
   const supabase = createClient();
   try {
     const { error } = await supabase.from('tournament_comments').delete().eq('id', id);
     if (error) return { success: false, error: error.message };
     return { success: true };
   } catch (err: any) {
-    return { success: true };
+    return { success: false, error: err?.message || "Izohni o'chirishda xatolik" };
   }
 }

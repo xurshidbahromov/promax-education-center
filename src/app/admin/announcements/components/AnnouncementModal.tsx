@@ -12,7 +12,7 @@ import {
   Trash2,
   Tag
 } from 'lucide-react';
-import { createClient } from '@/utils/supabase/client';
+import { uploadOptimizedImage } from '@/lib/image-upload';
 import toast from 'react-hot-toast';
 
 type AnnouncementType = 'info' | 'warning' | 'success' | 'error';
@@ -76,69 +76,15 @@ export default function AnnouncementModal({
     }
 
     setUploadingImg(true);
-    const toastId = toast.loading("Rasm yuklanmoqda...");
+    const toastId = toast.loading("Rasm optimallashtirilmoqda va yuklanmoqda...");
 
     try {
-      const supabase = createClient();
-      const fileExt = file.name.split('.').pop() || 'png';
-      const fileName = `announcement_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const filePath = `announcements/${fileName}`;
-
-      // 1. Try 'course-images' bucket (Public bucket with admin/teacher upload policy)
-      const { error: errCourse } = await supabase.storage
-        .from('course-images')
-        .upload(filePath, file, { upsert: true });
-
-      if (!errCourse) {
-        const { data } = supabase.storage.from('course-images').getPublicUrl(filePath);
-        setFormData((prev: any) => ({ ...prev, image_url: data.publicUrl, is_featured: true }));
-        toast.success("Rasm muvaffaqiyatli yuklandi", { id: toastId });
-        return;
-      }
-
-      // 2. Try 'test-images' bucket
-      const { error: err1 } = await supabase.storage
-        .from('test-images')
-        .upload(filePath, file, { upsert: true });
-
-      if (!err1) {
-        const { data } = supabase.storage.from('test-images').getPublicUrl(filePath);
-        setFormData((prev: any) => ({ ...prev, image_url: data.publicUrl, is_featured: true }));
-        toast.success("Rasm muvaffaqiyatli yuklandi", { id: toastId });
-        return;
-      }
-
-      // 3. Try 'avatars' bucket (with user id folder to respect RLS policy)
-      const { data: userData } = await supabase.auth.getUser();
-      if (userData?.user?.id) {
-        const userFilePath = `${userData.user.id}/${fileName}`;
-        const { error: err2 } = await supabase.storage
-          .from('avatars')
-          .upload(userFilePath, file, { upsert: true });
-
-        if (!err2) {
-          const { data } = supabase.storage.from('avatars').getPublicUrl(userFilePath);
-          setFormData((prev: any) => ({ ...prev, image_url: data.publicUrl, is_featured: true }));
-          toast.success("Rasm muvaffaqiyatli yuklandi", { id: toastId });
-          return;
-        }
-      }
-
-      // 4. Fallback to base64 DataURL (Server now natively converts base64 for Telegram)
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData((prev: any) => ({ ...prev, image_url: reader.result as string, is_featured: true }));
-        toast.success("Rasm muvaffaqiyatli yuklandi", { id: toastId });
-      };
-      reader.readAsDataURL(file);
+      const publicUrl = await uploadOptimizedImage(file, 'announcements');
+      setFormData((prev: any) => ({ ...prev, image_url: publicUrl, is_featured: true }));
+      toast.success("Rasm muvaffaqiyatli yuklandi", { id: toastId });
     } catch (err: any) {
       console.error("Upload error:", err);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData((prev: any) => ({ ...prev, image_url: reader.result as string, is_featured: true }));
-        toast.success("Rasm muvaffaqiyatli yuklandi", { id: toastId });
-      };
-      reader.readAsDataURL(file);
+      toast.error(err?.message || "Rasmni yuklashda xatolik yuz berdi", { id: toastId });
     } finally {
       setUploadingImg(false);
     }

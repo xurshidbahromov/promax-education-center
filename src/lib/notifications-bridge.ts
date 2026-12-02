@@ -54,15 +54,21 @@ export interface TestResultNotificationParams {
  */
 export async function sendPaymentReceiptToStudentAndParents(
   params: PaymentReceiptParams
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await fetch('/api/notify', {
+    const res = await fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'payment_receipt', ...params }),
     });
+    if (!res.ok) {
+      console.error('Payment receipt notification failed:', res.status);
+      return false;
+    }
+    return true;
   } catch (error) {
     console.error('Error sending payment receipt notification:', error);
+    return false;
   }
 }
 
@@ -71,15 +77,21 @@ export async function sendPaymentReceiptToStudentAndParents(
  */
 export async function sendAttendanceNotificationToStudentAndParents(
   params: AttendanceNotificationParams
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await fetch('/api/notify', {
+    const res = await fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'attendance', ...params }),
     });
+    if (!res.ok) {
+      console.error('Attendance notification failed:', res.status);
+      return false;
+    }
+    return true;
   } catch (error) {
     console.error('Error sending attendance notification:', error);
+    return false;
   }
 }
 
@@ -88,15 +100,21 @@ export async function sendAttendanceNotificationToStudentAndParents(
  */
 export async function sendDTMResultToStudentAndParents(
   params: DTMResultNotificationParams
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await fetch('/api/notify', {
+    const res = await fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'dtm_result', ...params }),
     });
+    if (!res.ok) {
+      console.error('DTM result notification failed:', res.status);
+      return false;
+    }
+    return true;
   } catch (error) {
     console.error('Error sending DTM result notification:', error);
+    return false;
   }
 }
 
@@ -105,15 +123,21 @@ export async function sendDTMResultToStudentAndParents(
  */
 export async function sendTestAttemptResultToStudentAndParents(
   params: TestResultNotificationParams
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await fetch('/api/notify', {
+    const res = await fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'test_result', ...params }),
     });
+    if (!res.ok) {
+      console.error('Test result notification failed:', res.status);
+      return false;
+    }
+    return true;
   } catch (error) {
     console.error('Error sending test result notification:', error);
+    return false;
   }
 }
 
@@ -128,14 +152,20 @@ export async function sendSystemNotificationToUserAndParents({
   userId: string;
   title: string;
   body: string;
-}): Promise<void> {
+}): Promise<boolean> {
   try {
-    await fetch('/api/notify', {
+    const res = await fetch('/api/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'system_notification', userId, title, body }),
     });
+    if (!res.ok) {
+      console.error('System notification failed:', res.status);
+      return false;
+    }
+    return true;
   } catch (error) {
     console.error('Error sending system notification:', error);
+    return false;
   }
 }

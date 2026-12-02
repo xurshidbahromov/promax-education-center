@@ -204,7 +204,10 @@ function AttendanceContent() {
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>('all');
   const [groupSearchQuery, setGroupSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<'name_asc' | 'name_desc' | 'students_desc' | 'students_asc'>('name_asc');
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    const tashkentNow = new Date(Date.now() + 5 * 60 * 60 * 1000);
+    return tashkentNow.toISOString().split('T')[0];
+  });
 
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [attendanceData, setAttendanceData] = useState<Record<string, AttendanceState>>({});
@@ -289,6 +292,8 @@ function AttendanceContent() {
       return;
     }
 
+    let cancelled = false;
+
     async function loadAttendanceData() {
       setLoadingStudents(true);
       setTableMissing(false);
@@ -300,6 +305,7 @@ function AttendanceContent() {
           .eq('group_id', activeGroupId);
 
         if (gsError) throw gsError;
+        if (cancelled) return;
 
         const loadedStudents: StudentProfile[] = (gsData || [])
           .map((item: any) => item.student)
@@ -313,6 +319,8 @@ function AttendanceContent() {
           .select('*')
           .eq('group_id', activeGroupId)
           .eq('date', selectedDate);
+
+        if (cancelled) return;
 
         if (attError) {
           if (attError.code === 'PGRST205') {
@@ -338,14 +346,19 @@ function AttendanceContent() {
 
         setAttendanceData(stateMap);
       } catch (err: any) {
-        console.error('Error loading attendance sheet:', err);
-        toast.error("Ma'lumotlarni yuklashda xatolik");
+        if (!cancelled) {
+          console.error('Error loading attendance sheet:', err);
+          toast.error("Ma'lumotlarni yuklashda xatolik");
+        }
       } finally {
-        setLoadingStudents(false);
+        if (!cancelled) setLoadingStudents(false);
       }
     }
 
     loadAttendanceData();
+    return () => {
+      cancelled = true;
+    };
   }, [activeGroupId, selectedDate]);
 
   // Navigate to group
@@ -419,23 +432,35 @@ function AttendanceContent() {
         throw error;
       }
 
-      // 2. Trigger Telegram alerts to student and all linked parents
-      for (const st of students) {
-        const state = attendanceData[st.id] || { status: 'present', homework: 'done', notes: '' };
-        if (state) {
-          sendAttendanceNotificationToStudentAndParents({
-            groupId: activeGroupId,
-            groupName: activeGroup?.name,
-            studentId: st.id,
-            date: selectedDate,
-            status: state.status,
-            homework: state.homework,
-            notes: state.notes,
-          });
+      // 2. Trigger Telegram alerts to student and all linked parents in controlled batches of 5
+      let notifyFailed = 0;
+      const BATCH_SIZE = 5;
+      for (let i = 0; i < students.length; i += BATCH_SIZE) {
+        const chunk = students.slice(i, i + BATCH_SIZE);
+        const results = await Promise.allSettled(
+          chunk.map((st) => {
+            const state = attendanceData[st.id] || { status: 'present' as const, homework: 'done' as const, notes: '' };
+            return sendAttendanceNotificationToStudentAndParents({
+              groupId: activeGroupId,
+              groupName: activeGroup?.name,
+              studentId: st.id,
+              date: selectedDate,
+              status: state.status,
+              homework: state.homework,
+              notes: state.notes,
+            });
+          })
+        );
+        for (const r of results) {
+          if (r.status === 'rejected' || !r.value) notifyFailed++;
         }
       }
 
-      toast.success("Davomat saqlandi va Telegram orqali xabarnoma yuborildi!");
+      if (notifyFailed > 0) {
+        toast.success(`Davomat saqlandi! (${notifyFailed} ta xabarnoma yuborishda xatolik bo'ldi)`);
+      } else {
+        toast.success("Davomat saqlandi va Telegram orqali xabarnoma yuborildi!");
+      }
     } catch (err: any) {
       console.error('Error saving attendance:', err);
       toast.error("Davomatni saqlashda xatolik: " + err.message);
@@ -446,9 +471,11 @@ function AttendanceContent() {
 
   // Filtered Students inside active group
   const filteredStudents = useMemo(() => {
+    const q = studentSearchQuery.trim().toLowerCase();
     return students.filter((s) => {
+      if (!q) return true;
       return (
-        s.full_name.toLowerCase().includes(studentSearchQuery.toLowerCase()) ||
+        (s.full_name || '').toLowerCase().includes(q) ||
         (s.phone || '').includes(studentSearchQuery)
       );
     });
@@ -478,7 +505,15 @@ CREATE TABLE IF NOT EXISTS attendance (
   UNIQUE(group_id, student_id, date)
 );
 ALTER TABLE attendance ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow all on attendance" ON attendance FOR ALL USING (true);`;
+CREATE POLICY "Staff and teachers manage attendance" ON attendance
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM profiles
+      WHERE id = auth.uid() AND role IN ('admin', 'superadmin', 'staff', 'teacher')
+    )
+  );
+CREATE POLICY "Students view own attendance" ON attendance
+  FOR SELECT USING (student_id = auth.uid());`;
 
   // ══════════════════════════════════════════════════════════════════════════════
   // VIEW 1: DEDICATED GROUP ATTENDANCE SHEET (ICHMA-ICH KIRILGAN GURUH SAHIFASI)

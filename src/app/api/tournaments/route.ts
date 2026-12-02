@@ -354,10 +354,62 @@ async function verifyAdminSession() {
     .maybeSingle();
 
   const role = profile?.role || '';
-  if (!['admin', 'superadmin', 'teacher', 'staff'].includes(role)) {
+  if (!['admin', 'superadmin', 'staff'].includes(role)) {
     return { ok: false as const, status: 403, error: 'Faqat adminlar ruxsatiga ega' };
   }
   return { ok: true as const, sessionClient };
+}
+
+// ── PATCH /api/tournaments (safe partial update, e.g., status toggle without wiping questions/metadata) ──
+export async function PATCH(request: NextRequest) {
+  try {
+    const auth = await verifyAdminSession();
+    if (!auth.ok) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status, headers: NO_CACHE_HEADERS });
+    }
+
+    const body = await request.json();
+    const { id, type = 'national', status, isPublished } = body;
+
+    if (!id || typeof id !== 'string') {
+      return NextResponse.json({ success: false, error: 'Missing tournament id' }, { status: 400, headers: NO_CACHE_HEADERS });
+    }
+
+    const updatePayload: Record<string, any> = { updated_at: new Date().toISOString() };
+    if (status && ['upcoming', 'live', 'finished'].includes(status)) {
+      updatePayload.status = status;
+    }
+    if (typeof isPublished === 'boolean') {
+      updatePayload.is_published = isPublished;
+    }
+
+    let lastError: string | null = null;
+    for (const getClient of [createTelegramBotClient, createClient]) {
+      try {
+        const client = await getClient();
+        const { data, error } = await client
+          .from('tournaments')
+          .update(updatePayload)
+          .eq('id', id)
+          .select()
+          .single();
+
+        if (!error && data) {
+          const mapped = (data.type === 'international' || type === 'international')
+            ? mapDbToIntlTournament(data, undefined, false)
+            : mapDbToTournament(data, undefined, false);
+          return NextResponse.json({ success: true, data: mapped }, { headers: NO_CACHE_HEADERS });
+        }
+        if (error) lastError = error.message;
+      } catch (err: any) {
+        lastError = err?.message || 'Update failed';
+      }
+    }
+
+    return NextResponse.json({ success: false, error: lastError || 'Yangilab bo\'lmadi' }, { status: 500, headers: NO_CACHE_HEADERS });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err?.message || 'Server error' }, { status: 500, headers: NO_CACHE_HEADERS });
+  }
 }
 
 // ── POST /api/tournaments ──

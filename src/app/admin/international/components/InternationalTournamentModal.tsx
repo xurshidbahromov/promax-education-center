@@ -10,7 +10,7 @@ interface InternationalTournamentModalProps {
   isOpen: boolean;
   onClose: () => void;
   tournament?: InternationalTournament | null;
-  onSave: (tournament: Partial<InternationalTournament>) => void;
+  onSave: (tournament: Partial<InternationalTournament>) => void | Promise<void>;
 }
 
 const CATEGORY_OPTIONS: { value: InternationalTournament["category"]; label: string; defaultScale: string }[] = [
@@ -59,7 +59,7 @@ export default function InternationalTournamentModal({
       setEndTime(tournament.endTime || "18:00");
       setDurationMinutes(tournament.durationMinutes || 60);
       setTotalQuestions(tournament.totalQuestions || 30);
-      setEntryCoins(tournament.entryCoins || 100);
+      setEntryCoins(tournament.entryCoins ?? 100);
       setPrizePool(tournament.prizePool || "");
       setScoringScale(tournament.scoringScale || "1600 Ballik SAT Shkalasi");
       setTopPrizesText((tournament.topPrizes || []).join("\n"));
@@ -106,7 +106,7 @@ export default function InternationalTournamentModal({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
       setError("Iltimos, musobaqa nomini kiriting!");
@@ -148,11 +148,17 @@ export default function InternationalTournamentModal({
       topPrizes: topPrizes.length > 0 ? topPrizes : ["1-O'rin: Xalqaro Grant"],
       rules: rules.length > 0 ? rules : ["Belgilangan vaqt ichida testni topshiring."],
       status,
+      ...(tournament?.questions ? { questions: tournament.questions } : {})
     };
 
-    onSave(payload);
-    setLoading(false);
-    onClose();
+    try {
+      await Promise.resolve(onSave(payload));
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || "Saqlashda xatolik yuz berdi");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
