@@ -194,6 +194,55 @@ const fallbackIntlQs: Question[] = [
   }
 ];
 
+const DISPLAY_OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
+
+/**
+ * Deterministically shuffle multiple-choice options per attempt + question so
+ * two students see different option orders while page refresh preserves the order
+ * and original option keys ('A'|'B'|'C'|'D') are still submitted to DB grading.
+ * Automatically skips shuffling for questions with positional options ("Barchasi", "A va B", etc.).
+ */
+function getShuffledOptionEntries(
+  options: Record<string, any> | null | undefined,
+  seed: string
+): [string, any][] {
+  if (!options) return [];
+  const entries = Object.entries(options);
+  if (entries.length <= 1) return entries;
+
+  const hasPositionalOption = entries.some(([, val]) => {
+    const s = String(val || "").toLowerCase();
+    return (
+      s.includes("barchasi") ||
+      s.includes("yuqoridagi") ||
+      s.includes("hech qaysi") ||
+      s.includes("all of the above") ||
+      s.includes("none of the above") ||
+      /\b[a-d]\s+(va|and|yoki|or)\s+[a-d]\b/.test(s)
+    );
+  });
+  if (hasPositionalOption) return entries;
+
+  // FNV-1a 32-bit hash -> deterministic LCG PRNG
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let state = (h >>> 0) || 1;
+  const nextRand = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+
+  const result = [...entries];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 export default function TakeTestPage() {
   const params = useParams();
   const router = useRouter();
@@ -261,6 +310,7 @@ export default function TakeTestPage() {
   const autoSubmittedRef = useRef<boolean>(false);
   const isMountedRef = useRef<boolean>(true);
   const tabSwitchesRef = useRef<number>(0);
+  const [tabSwitchCount, setTabSwitchCount] = useState<number>(0);
   const allQuestionsRef = useRef<Question[]>([]);
   const [showCertificateModal, setShowCertificateModal] = useState(false);
   const [studentDisplayName, setStudentDisplayName] = useState("Promax O'quvchisi");
@@ -327,37 +377,45 @@ export default function TakeTestPage() {
           return next;
         });
       } else if (activeQ.question_type === "multiple_choice" && activeQ.options && !e.ctrlKey && !e.metaKey) {
-        const keyMap: Record<string, string> = {
-          a: "A", b: "B", c: "C", d: "D",
-          "1": "A", "2": "B", "3": "C", "4": "D"
+        const idxMap: Record<string, number> = {
+          a: 0, b: 1, c: 2, d: 3,
+          "1": 0, "2": 1, "3": 2, "4": 3
         };
-        const mapped = keyMap[e.key.toLowerCase()];
-        if (mapped && activeQ.options[mapped as keyof typeof activeQ.options] !== undefined) {
-          e.preventDefault();
-          setAnswers((prev) => ({ ...prev, [activeQ.id]: mapped }));
+        const posIdx = idxMap[e.key.toLowerCase()];
+        if (posIdx !== undefined) {
+          const orderedEntries = getShuffledOptionEntries(
+            activeQ.options,
+            `${attemptId || testId}::${activeQ.id}`
+          );
+          const targetEntry = orderedEntries[posIdx];
+          if (targetEntry) {
+            e.preventDefault();
+            setAnswers((prev) => ({ ...prev, [activeQ.id]: targetEntry[0] }));
+          }
         }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [zoomedImage, showCertificateModal, showFormulaModal, showConfirmModal, showDetailedResults, isCheckingResults, loading, questions, currentQuestionIndex]);
+  }, [zoomedImage, showCertificateModal, showFormulaModal, showConfirmModal, showDetailedResults, isCheckingResults, loading, questions, currentQuestionIndex, attemptId, testId]);
 
-  // Anti-cheat tab switch detector for official Olympiad / International competitions
+  // Anti-cheat tab switch detector for all official tests & competitions (skips practice mode)
   useEffect(() => {
-    if (loading || showDetailedResults || isCheckingResults || isPracticeMode || (!isOlympiad && !isInternational)) {
+    if (loading || showDetailedResults || isCheckingResults || isPracticeMode) {
       return;
     }
     const handleVisibilityChange = () => {
       if (document.hidden) {
         tabSwitchesRef.current += 1;
-        toast(`Musobaqa vaqtida oynadan chiqish qayd etildi (${tabSwitchesRef.current}-marta). Diqqatni testda saqlang!`, {
+        setTabSwitchCount(tabSwitchesRef.current);
+        toast(`Test vaqtida oynadan chiqish qayd etildi (${tabSwitchesRef.current}-marta). Diqqatni testda saqlang!`, {
           duration: 4000,
         });
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [loading, showDetailedResults, isCheckingResults, isPracticeMode, isOlympiad, isInternational]);
+  }, [loading, showDetailedResults, isCheckingResults, isPracticeMode]);
 
   // Load test and start attempt
   useEffect(() => {
@@ -1759,6 +1817,16 @@ export default function TakeTestPage() {
                     </button>
                   )}
 
+                  {tabSwitchCount > 0 && !isPracticeMode && (
+                    <span
+                      className="hidden sm:inline-flex items-center gap-1 h-9 px-2.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[11px] font-extrabold shrink-0"
+                      title="Oynadan chiqishlar soni (Anti-cheat)"
+                    >
+                      <AlertCircle size={13} />
+                      <span>{tabSwitchCount}</span>
+                    </span>
+                  )}
+
                   {autoSaving && (
                     <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-400 px-2">
                       <Save size={14} className="animate-pulse text-brand-blue" />
@@ -1883,8 +1951,12 @@ export default function TakeTestPage() {
                   <div className="flex flex-col gap-2.5">
                     {currentQuestion.question_type === "multiple_choice" && currentQuestion.options && (
                       <>
-                        {Object.entries(currentQuestion.options).map(([key, value]) => {
+                        {getShuffledOptionEntries(
+                          currentQuestion.options,
+                          `${attemptId || testId}::${currentQuestion.id}`
+                        ).map(([key, value], displayIdx) => {
                           const isSelected = answers[currentQuestion.id] === key;
+                          const displayLabel = DISPLAY_OPTION_LABELS[displayIdx] || key;
                           return (
                             <label
                               key={key}
@@ -1901,7 +1973,7 @@ export default function TakeTestPage() {
                                     : "bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400"
                                 }`}
                               >
-                                {key}
+                                {displayLabel}
                               </div>
                               <input
                                 type="radio"

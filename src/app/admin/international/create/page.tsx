@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import MathRenderer from "@/components/MathRenderer";
 import { InlineMathPanel } from "@/components/MathToolbar";
+import BulkQuestionImportModal from "@/components/admin/BulkQuestionImportModal";
 import { useLanguage } from "@/context/LanguageContext";
 import TournamentSchedulePicker from "@/components/admin/TournamentSchedulePicker";
 import { toInputDateFormat, toInputTimeFormat } from "@/lib/tournament-timing";
@@ -76,6 +77,7 @@ export default function CreateInternationalTournamentPage() {
   const [activeMathField, setActiveMathField] = useState<'question' | 'A' | 'B' | 'C' | 'D' | 'grid_in' | null>(null);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [acceptedAnswersInput, setAcceptedAnswersInput] = useState("");
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   const handleCategoryChange = (newCat: InternationalTournament["category"]) => {
     setCategory(newCat);
@@ -491,6 +493,14 @@ export default function CreateInternationalTournamentPage() {
               </div>
 
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-600 dark:text-emerald-400 hover:text-white border border-emerald-500/20 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                >
+                  <UploadCloud size={16} />
+                  <span>Ommaviy yuklash</span>
+                </button>
                 <button
                   onClick={() => addQuestion("multiple_choice")}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-brand-blue text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-blue-600 transition-colors shadow-sm cursor-pointer"
@@ -1061,6 +1071,30 @@ export default function CreateInternationalTournamentPage() {
           </div>
         </div>
       )}
+
+      <BulkQuestionImportModal
+        isOpen={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        existingCount={questions.length}
+        allowDecimalPoints={true}
+        defaultPoints={1}
+        onImport={(imported, mode) => {
+          const mapped: InternationalQuestion[] = imported.map((q) => ({
+            id: q.id,
+            question_text: q.question_text,
+            question_type: "multiple_choice",
+            options: q.options,
+            correct_answer: q.correct_answer,
+            accepted_answers: [],
+            explanation: q.explanation,
+            points: q.points,
+            image_url: null,
+            category: category === "sat" ? "sat_math" : category === "amc" ? "amc_math" : "general",
+          }));
+          setQuestions((prev) => (mode === "replace" ? mapped : [...prev, ...mapped]));
+          toast.success(`${mapped.length} ta savol muvaffaqiyatli qo'shildi!`);
+        }}
+      />
     </div>
   );
 }

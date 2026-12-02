@@ -140,7 +140,7 @@ export default function TestDetailsPage() {
               <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
                 {typeLabel}
               </span>
-              {bestScore !== null && bestScore >= 60 && (
+              {bestScore !== null && bestScore >= (test.passing_score ?? 60) && (
                 <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold flex items-center gap-1">
                   <ShieldCheck size={12} />
                   Topshirilgan

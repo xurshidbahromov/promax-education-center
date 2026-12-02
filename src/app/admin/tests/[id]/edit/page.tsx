@@ -23,6 +23,7 @@ import {
 import { getTestById, updateTest, uploadQuestionImage, type Subject, type TestType, type Question } from "@/lib/tests";
 import MathRenderer from "@/components/MathRenderer";
 import { InlineMathPanel } from "@/components/MathToolbar";
+import BulkQuestionImportModal from "@/components/admin/BulkQuestionImportModal";
 import { useLanguage } from "@/context/LanguageContext";
 import { createClient } from "@/utils/supabase/client";
 
@@ -77,6 +78,7 @@ export default function EditTestPage({ params }: PageProps) {
   const [editingQuestion, setEditingQuestion] = useState<UIQuestion | null>(null);
   const [activeMathField, setActiveMathField] = useState<'question' | 'A' | 'B' | 'C' | 'D' | null>(null);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -517,13 +519,23 @@ export default function EditTestPage({ params }: PageProps) {
                 </div>
               </div>
 
-              <button
-                onClick={addQuestion}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-blue text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-blue-600 transition-colors shadow-sm cursor-pointer"
-              >
-                <Plus size={16} />
-                <span>Yangi Savol Qo'shish</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setBulkModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-600 dark:text-emerald-400 hover:text-white border border-emerald-500/20 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                >
+                  <UploadCloud size={16} />
+                  <span>Ommaviy yuklash</span>
+                </button>
+                <button
+                  onClick={addQuestion}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-blue text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-blue-600 transition-colors shadow-sm cursor-pointer"
+                >
+                  <Plus size={16} />
+                  <span>Yangi Savol Qo'shish</span>
+                </button>
+              </div>
             </div>
 
             {/* Questions List */}
@@ -976,6 +988,31 @@ export default function EditTestPage({ params }: PageProps) {
           </div>
         </div>
       )}
+
+      <BulkQuestionImportModal
+        isOpen={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        existingCount={questions.length}
+        allowDecimalPoints={false}
+        defaultPoints={1}
+        onImport={(imported, mode) => {
+          const baseIdx = mode === "replace" ? 0 : questions.length;
+          const mapped: UIQuestion[] = imported.map((q, i) => ({
+            id: q.id,
+            isNew: true,
+            question_text: q.question_text,
+            question_type: "multiple_choice",
+            options: q.options,
+            correct_answer: q.correct_answer,
+            explanation: q.explanation,
+            points: Math.max(1, Math.round(q.points)),
+            order_index: baseIdx + i + 1,
+            image_url: null,
+          }));
+          setQuestions((prev) => (mode === "replace" ? mapped : [...prev, ...mapped]));
+          toast.success(`${mapped.length} ta savol muvaffaqiyatli qo'shildi!`);
+        }}
+      />
     </div>
   );
 }

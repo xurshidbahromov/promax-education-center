@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import MathRenderer from "@/components/MathRenderer";
 import { InlineMathPanel } from "@/components/MathToolbar";
+import BulkQuestionImportModal from "@/components/admin/BulkQuestionImportModal";
 import { useLanguage } from "@/context/LanguageContext";
 import TournamentSchedulePicker from "@/components/admin/TournamentSchedulePicker";
 import {
@@ -75,6 +76,7 @@ export default function CreateTournamentPage() {
   const [editingQuestion, setEditingQuestion] = useState<TournamentQuestion | null>(null);
   const [activeMathField, setActiveMathField] = useState<'question' | 'A' | 'B' | 'C' | 'D' | null>(null);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   // Validation functions for sequential progression
   const canGoToQuestions = () => {
@@ -441,13 +443,23 @@ export default function CreateTournamentPage() {
                 </div>
               </div>
 
-              <button
-                onClick={addQuestion}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-blue text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-blue-600 transition-colors shadow-sm cursor-pointer"
-              >
-                <Plus size={16} />
-                <span>Yangi Savol Qo'shish</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setBulkModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-600 dark:text-emerald-400 hover:text-white border border-emerald-500/20 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                >
+                  <UploadCloud size={16} />
+                  <span>Ommaviy yuklash</span>
+                </button>
+                <button
+                  onClick={addQuestion}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-blue text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-blue-600 transition-colors shadow-sm cursor-pointer"
+                >
+                  <Plus size={16} />
+                  <span>Yangi Savol Qo'shish</span>
+                </button>
+              </div>
             </div>
 
             {/* Questions List */}
@@ -899,6 +911,28 @@ export default function CreateTournamentPage() {
           </div>
         </div>
       )}
+
+      <BulkQuestionImportModal
+        isOpen={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        existingCount={questions.length}
+        allowDecimalPoints={true}
+        defaultPoints={3.1}
+        onImport={(imported, mode) => {
+          const mapped: TournamentQuestion[] = imported.map((q) => ({
+            id: q.id,
+            question_text: q.question_text,
+            question_type: "multiple_choice",
+            options: q.options,
+            correct_answer: q.correct_answer,
+            explanation: q.explanation,
+            points: q.points,
+            image_url: null,
+          }));
+          setQuestions((prev) => (mode === "replace" ? mapped : [...prev, ...mapped]));
+          toast.success(`${mapped.length} ta savol muvaffaqiyatli qo'shildi!`);
+        }}
+      />
     </div>
   );
 }
