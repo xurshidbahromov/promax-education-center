@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { sendAttendanceNotificationToStudentAndParents } from '@/lib/notifications-bridge';
+import { getCurrentAdminActor } from '@/lib/admin-queries';
 
 interface Group {
   id: string;
@@ -219,12 +220,13 @@ function AttendanceContent() {
 
   const supabase = createClient();
 
-  // Load all Groups with student counts
+  // Load Groups with student counts (teachers only see their own assigned groups)
   useEffect(() => {
     async function loadGroups() {
       setLoadingGroups(true);
       try {
-        const { data, error } = await supabase
+        const actor = await getCurrentAdminActor();
+        let query = supabase
           .from('groups')
           .select(`
             id,
@@ -235,6 +237,12 @@ function AttendanceContent() {
             group_students(count)
           `)
           .order('name');
+
+        if (actor.isTeacher && actor.userId) {
+          query = query.eq('teacher_id', actor.userId);
+        }
+
+        const { data, error } = await query;
 
         if (error) throw error;
 

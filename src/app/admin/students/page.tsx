@@ -30,6 +30,7 @@ import { exportToExcel } from '@/lib/excel-export';
 import {
   getStudents,
   getGroups,
+  getCurrentAdminActor,
   deleteStudent,
   promoteToTeacher,
   updateStudent,
@@ -85,9 +86,10 @@ export default function AdminStudentsPage() {
   const [telegramFilter, setTelegramFilter] = useState<'all' | 'connected' | 'not_connected'>('all');
   const [sortBy, setSortBy] = useState<'name_asc' | 'newest' | 'groups_desc'>('name_asc');
 
-  // Groups and Subjects for modals/filters
+  // Groups, Subjects and current actor role
   const [allGroups, setAllGroups] = useState<Group[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [isTeacher, setIsTeacher] = useState(false);
 
   // Assign to Group Modal
   const [assignModal, setAssignModal] = useState<{
@@ -181,10 +183,11 @@ export default function AdminStudentsPage() {
     }
   };
 
-  // Load Groups and Subjects on mount
+  // Load Groups, Subjects, and actor role on mount
   useEffect(() => {
     getGroups().then(setAllGroups).catch(console.error);
     getAllSubjects().then(setSubjects).catch(console.error);
+    getCurrentAdminActor().then((a) => setIsTeacher(a.isTeacher)).catch(console.error);
   }, []);
 
   const { data: students, isLoading: loading } = useStudents();
@@ -417,14 +420,16 @@ export default function AdminStudentsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={openWeeklyDigestModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-sky-500/10 hover:bg-sky-500 text-sky-600 dark:text-sky-400 hover:text-white border border-sky-500/20 text-xs font-extrabold transition-all cursor-pointer active:scale-95"
-          >
-            <Send size={14} />
-            <span>Haftalik Hisobot (Telegram)</span>
-          </button>
+          {!isTeacher && (
+            <button
+              type="button"
+              onClick={openWeeklyDigestModal}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-sky-500/10 hover:bg-sky-500 text-sky-600 dark:text-sky-400 hover:text-white border border-sky-500/20 text-xs font-extrabold transition-all cursor-pointer active:scale-95"
+            >
+              <Send size={14} />
+              <span>Haftalik Hisobot (Telegram)</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -689,27 +694,31 @@ export default function AdminStudentsPage() {
 
                 {/* Card Footer Actions */}
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-end gap-1">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEditModal(student);
-                    }}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    title="Tahrirlash"
-                  >
-                    <Edit2 size={15} />
-                  </button>
+                  {!isTeacher && (
+                    <>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditModal(student);
+                        }}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        title="Tahrirlash"
+                      >
+                        <Edit2 size={15} />
+                      </button>
 
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDelete(student.id, student.full_name || "O'quvchi");
-                    }}
-                    className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors"
-                    title="O'chirish"
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(student.id, student.full_name || "O'quvchi");
+                        }}
+                        className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors"
+                        title="O'chirish"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  )}
 
                   <button
                     onClick={() => router.push(`/admin/students/${student.id}`)}

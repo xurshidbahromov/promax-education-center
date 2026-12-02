@@ -49,6 +49,8 @@ export default function AdminDashboardPage() {
     setTodayDate(`${UZ_WEEKDAYS[d.getDay()]}, ${d.getDate()}-${UZ_MONTHS[d.getMonth()]} ${d.getFullYear()}`);
   }, []);
 
+  const isTeacher = Boolean((stats as any)?.isTeacher);
+
   const safeStats = {
     totalStudents: stats?.totalStudents || 0,
     activeTeachers: stats?.activeTeachers || 0,
@@ -57,44 +59,82 @@ export default function AdminDashboardPage() {
     monthlyRevenue: stats?.monthlyRevenue || "0"
   };
 
-  const statCards = [
-    {
-      title: "Jami O'quvchilar",
-      value: `${safeStats.totalStudents} ta`,
-      icon: Users,
-      color: "text-blue-500",
-      link: "/admin/students"
-    },
-    {
-      title: "Faol O'qituvchilar",
-      value: `${safeStats.activeTeachers} ta`,
-      icon: GraduationCap,
-      color: "text-purple-500",
-      link: "/admin/teachers"
-    },
-    {
-      title: "Faol Guruhlar",
-      value: `${safeStats.totalGroups} ta`,
-      icon: Layers,
-      color: "text-amber-500",
-      link: "/admin/courses"
-    },
-    {
-      title: "Joriy Oy Tushumi",
-      value: `${safeStats.monthlyRevenue} so'm`,
-      icon: Banknote,
-      color: "text-emerald-500",
-      link: "/admin/payments"
-    }
-  ];
+  const statCards = isTeacher
+    ? [
+        {
+          title: "Mening O'quvchilarim",
+          value: `${safeStats.totalStudents} ta`,
+          icon: Users,
+          color: "text-blue-500",
+          link: "/admin/students"
+        },
+        {
+          title: "Mening Guruhlarim",
+          value: `${safeStats.totalGroups} ta`,
+          icon: Layers,
+          color: "text-amber-500",
+          link: "/admin/courses"
+        },
+        {
+          title: "Mening Testlarim",
+          value: `${safeStats.totalTests} ta`,
+          icon: FileText,
+          color: "text-purple-500",
+          link: "/admin/tests"
+        },
+        {
+          title: "Davomat Jurnali",
+          value: "O'tish →",
+          icon: CheckCircle2,
+          color: "text-emerald-500",
+          link: "/admin/attendance"
+        }
+      ]
+    : [
+        {
+          title: "Jami O'quvchilar",
+          value: `${safeStats.totalStudents} ta`,
+          icon: Users,
+          color: "text-blue-500",
+          link: "/admin/students"
+        },
+        {
+          title: "Faol O'qituvchilar",
+          value: `${safeStats.activeTeachers} ta`,
+          icon: GraduationCap,
+          color: "text-purple-500",
+          link: "/admin/teachers"
+        },
+        {
+          title: "Faol Guruhlar",
+          value: `${safeStats.totalGroups} ta`,
+          icon: Layers,
+          color: "text-amber-500",
+          link: "/admin/courses"
+        },
+        {
+          title: "Joriy Oy Tushumi",
+          value: `${safeStats.monthlyRevenue} so'm`,
+          icon: Banknote,
+          color: "text-emerald-500",
+          link: "/admin/payments"
+        }
+      ];
 
-  const quickActions = [
-    { label: "Yangi O'quvchi", icon: UserPlus, href: "/admin/students", color: "text-blue-500" },
-    { label: "Yangi O'qituvchi", icon: GraduationCap, href: "/admin/teachers", color: "text-purple-500" },
-    { label: "Test Yaratish", icon: PlusCircle, href: "/admin/tests/create", color: "text-emerald-500" },
-    { label: "To'lov Qabul Qilish", icon: CreditCard, href: "/admin/payments", color: "text-amber-500" },
-    { label: "Fanlar & Darslar", icon: BookOpen, href: "/admin/courses", color: "text-indigo-500" }
-  ];
+  const quickActions = isTeacher
+    ? [
+        { label: "Davomat Olish", icon: CheckCircle2, href: "/admin/attendance", color: "text-emerald-500" },
+        { label: "Mening O'quvchilarim", icon: Users, href: "/admin/students", color: "text-blue-500" },
+        { label: "Test Yaratish", icon: PlusCircle, href: "/admin/tests/create", color: "text-purple-500" },
+        { label: "Fanlar & Darslar", icon: BookOpen, href: "/admin/courses", color: "text-indigo-500" }
+      ]
+    : [
+        { label: "Yangi O'quvchi", icon: UserPlus, href: "/admin/students", color: "text-blue-500" },
+        { label: "Yangi O'qituvchi", icon: GraduationCap, href: "/admin/teachers", color: "text-purple-500" },
+        { label: "Test Yaratish", icon: PlusCircle, href: "/admin/tests/create", color: "text-emerald-500" },
+        { label: "To'lov Qabul Qilish", icon: CreditCard, href: "/admin/payments", color: "text-amber-500" },
+        { label: "Fanlar & Darslar", icon: BookOpen, href: "/admin/courses", color: "text-indigo-500" }
+      ];
 
   return (
     <div className="w-full max-w-[1400px] mx-auto space-y-6">

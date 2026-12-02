@@ -211,9 +211,69 @@ function sanitizePostgrestSearch(term: string): string {
   return term.replace(/[,()\\]/g, ' ').trim();
 }
 
+export interface AdminActor {
+  userId: string | null;
+  role: string | null;
+  isTeacher: boolean;
+}
+
+let cachedActor: { data: AdminActor; ts: number } | null = null;
+
+export async function getCurrentAdminActor(): Promise<AdminActor> {
+  if (cachedActor && Date.now() - cachedActor.ts < 30_000) {
+    return cachedActor.data;
+  }
+  const supabase = createClient();
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return { userId: null, role: null, isTeacher: false };
+    }
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    const role = profile?.role || null;
+    const actor: AdminActor = {
+      userId: user.id,
+      role,
+      isTeacher: role === 'teacher',
+    };
+    cachedActor = { data: actor, ts: Date.now() };
+    return actor;
+  } catch {
+    return { userId: null, role: null, isTeacher: false };
+  }
+}
+
 export async function getStudents(searchTerm: string = ""): Promise<Student[]> {
   const supabase = createClient();
   const cleanSearch = sanitizePostgrestSearch(searchTerm);
+  const actor = await getCurrentAdminActor();
+
+  // Data isolation: Teachers only see students enrolled in their own groups
+  let teacherStudentIds: string[] | null = null;
+  if (actor.isTeacher && actor.userId) {
+    const { data: teacherGroups } = await supabase
+      .from('groups')
+      .select('id')
+      .eq('teacher_id', actor.userId);
+
+    const groupIds = (teacherGroups || []).map((g: any) => g.id);
+    if (groupIds.length === 0) return [];
+
+    const { data: enrolledRows } = await supabase
+      .from('group_students')
+      .select('student_id')
+      .in('group_id', groupIds);
+
+    teacherStudentIds = Array.from(
+      new Set((enrolledRows || []).map((r: any) => r.student_id).filter(Boolean))
+    );
+    if (teacherStudentIds.length === 0) return [];
+  }
 
   let query = supabase
     .from('profiles')
@@ -231,6 +291,10 @@ export async function getStudents(searchTerm: string = ""): Promise<Student[]> {
     .eq('role', 'student')
     .order('created_at', { ascending: false });
 
+  if (teacherStudentIds) {
+    query = query.in('id', teacherStudentIds);
+  }
+
   if (cleanSearch) {
     query = query.or(`full_name.ilike.%${cleanSearch}%,phone.ilike.%${cleanSearch}%,parent_phone.ilike.%${cleanSearch}%,parent_name.ilike.%${cleanSearch}%`);
   }
@@ -243,6 +307,10 @@ export async function getStudents(searchTerm: string = ""): Promise<Student[]> {
       .select('*')
       .eq('role', 'student')
       .order('created_at', { ascending: false });
+
+    if (teacherStudentIds) {
+      basicQuery = basicQuery.in('id', teacherStudentIds);
+    }
 
     if (cleanSearch) {
       basicQuery = basicQuery.or(`full_name.ilike.%${cleanSearch}%,phone.ilike.%${cleanSearch}%`);
@@ -759,8 +827,45 @@ export async function getAdminStats() {
   const supabase = createClient();
 
   try {
-    const today = new Date();
-    const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+    const actor = await getCurrentAdminActor();
+
+    // Scoped stats for teachers (only their groups & students; center revenue hidden)
+    if (actor.isTeacher && actor.userId) {
+      const [{ data: myGroups }, { count: totalTests }] = await Promise.all([
+        supabase
+          .from('groups')
+          .select('id')
+          .eq('teacher_id', actor.userId)
+          .eq('status', 'active'),
+        supabase
+          .from('tests')
+          .select('*', { count: 'exact', head: true })
+          .eq('created_by', actor.userId),
+      ]);
+
+      const groupIds = (myGroups || []).map((g: any) => g.id);
+      let myStudentCount = 0;
+      if (groupIds.length > 0) {
+        const { data: enrolled } = await supabase
+          .from('group_students')
+          .select('student_id')
+          .in('group_id', groupIds);
+        myStudentCount = new Set((enrolled || []).map((e: any) => e.student_id)).size;
+      }
+
+      return {
+        totalStudents: myStudentCount,
+        activeTeachers: 1,
+        totalGroups: groupIds.length,
+        totalTests: totalTests || 0,
+        monthlyRevenue: '—',
+        rawMonthlyRevenue: 0,
+        isTeacher: true,
+      };
+    }
+
+    const tashkentNow = new Date(Date.now() + 5 * 60 * 60 * 1000);
+    const currentMonth = `${tashkentNow.getUTCFullYear()}-${String(tashkentNow.getUTCMonth() + 1).padStart(2, '0')}`;
 
     const [
       { count: totalStudents },
@@ -798,7 +903,8 @@ export async function getAdminStats() {
       totalGroups: totalGroups || 0,
       totalTests: totalTests || 0,
       monthlyRevenue: monthlyRevenueRaw.toLocaleString('uz-UZ'),
-      rawMonthlyRevenue: monthlyRevenueRaw
+      rawMonthlyRevenue: monthlyRevenueRaw,
+      isTeacher: false,
     };
   } catch (error) {
     console.error('Error fetching admin stats:', error);
@@ -808,7 +914,8 @@ export async function getAdminStats() {
       totalGroups: 0,
       totalTests: 0,
       monthlyRevenue: '0',
-      rawMonthlyRevenue: 0
+      rawMonthlyRevenue: 0,
+      isTeacher: false,
     };
   }
 }
@@ -925,11 +1032,14 @@ export interface GroupStudent {
 
 export async function getGroups(subjectId?: string): Promise<Group[]> {
   const supabase = createClient();
+  const actor = await getCurrentAdminActor();
+
   let query = supabase
     .from("groups")
     .select("*, subject:subjects(title), teacher:profiles!groups_teacher_id_fkey(full_name, phone)")
     .order("created_at", { ascending: false });
   if (subjectId) query = query.eq("subject_id", subjectId);
+  if (actor.isTeacher && actor.userId) query = query.eq("teacher_id", actor.userId);
   const { data, error } = await query;
   if (error) throw error;
   const groups = data || [];
