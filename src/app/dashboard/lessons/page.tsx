@@ -6,6 +6,7 @@ import {
   getCompletedLessonIds,
   calculateSubjectProgress,
   getLastVisitedLesson,
+  syncCompletedLessonsFromServer,
   type LastVisitedLesson,
 } from "@/lib/lesson-progress";
 import Link from "next/link";
@@ -118,6 +119,7 @@ export default function LessonsPage() {
       setLastLesson(getLastVisitedLesson());
     };
     sync();
+    syncCompletedLessonsFromServer().then(setCompletedIds);
     window.addEventListener("promax_lesson_progress_updated", sync);
     return () =>
       window.removeEventListener("promax_lesson_progress_updated", sync);

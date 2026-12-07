@@ -52,13 +52,7 @@ export function isLessonCompleted(lessonId: string): boolean {
   return getCompletedLessonIds().includes(lessonId);
 }
 
-export async function toggleLessonCompleted(lessonId: string): Promise<{ completed: boolean; allCompleted: string[] }> {
-  const current = getCompletedLessonIds();
-  const exists = current.includes(lessonId);
-  const updated = exists
-    ? current.filter((id) => id !== lessonId)
-    : [...current, lessonId];
-
+async function persistCompletedLessons(updated: string[]): Promise<void> {
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
@@ -91,7 +85,68 @@ export async function toggleLessonCompleted(lessonId: string): Promise<{ complet
   } catch {
     // Non-blocking background sync
   }
+}
 
+/**
+ * Idempotently mark a lesson as completed (used by automatic video-end / 85% progress detection).
+ * Returns { newlyCompleted: true } only the first time it transitions to completed.
+ */
+export async function markLessonCompleted(
+  lessonId: string
+): Promise<{ completed: boolean; newlyCompleted: boolean; allCompleted: string[] }> {
+  const current = getCompletedLessonIds();
+  if (current.includes(lessonId)) {
+    return { completed: true, newlyCompleted: false, allCompleted: current };
+  }
+
+  const updated = [...current, lessonId];
+  await persistCompletedLessons(updated);
+  return { completed: true, newlyCompleted: true, allCompleted: updated };
+}
+
+/**
+ * Merge server-saved completed lessons into localStorage so progress syncs across devices.
+ */
+export async function syncCompletedLessonsFromServer(): Promise<string[]> {
+  const local = getCompletedLessonIds();
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) return local;
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("settings")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const serverIds: string[] = Array.isArray(profile?.settings?.completed_lessons)
+      ? profile.settings.completed_lessons
+      : [];
+
+    if (serverIds.length === 0) return local;
+
+    const merged = Array.from(new Set([...local, ...serverIds]));
+    if (typeof window !== "undefined" && merged.length !== local.length) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        window.dispatchEvent(new CustomEvent("promax_lesson_progress_updated"));
+      } catch {}
+    }
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
+export async function toggleLessonCompleted(lessonId: string): Promise<{ completed: boolean; allCompleted: string[] }> {
+  const current = getCompletedLessonIds();
+  const exists = current.includes(lessonId);
+  const updated = exists
+    ? current.filter((id) => id !== lessonId)
+    : [...current, lessonId];
+
+  await persistCompletedLessons(updated);
   return { completed: !exists, allCompleted: updated };
 }
 

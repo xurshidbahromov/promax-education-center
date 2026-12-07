@@ -1157,81 +1157,191 @@ export async function getStudentsNotInGroup(groupId: string, searchTerm: string 
 // --- VIDEO LESSONS ---
 
 export async function createVideoLesson(
-  subjectId: string, 
-  title: string, 
-  param3: string, 
-  param4?: string, 
-  orderNum: number = 1
-): Promise<{ success: boolean; error?: string }> {
+  subjectId: string,
+  title: string,
+  videoUrlInput: string,
+  description?: string,
+  orderNum?: number,
+  extraMaterial?: { title?: string; url?: string; type?: 'pdf' | 'link' } | null
+): Promise<{ success: boolean; error?: string; id?: string }> {
   const supabase = createClient();
-  
-  // Smart detection: check if param3 is a video URL or description
-  let description = '';
-  let videoUrl = '';
+  const { extractRawVideoUrl } = await import('./video-utils');
 
-  const isUrl = (str: string) => /^(https?:\/\/|www\.|[a-zA-Z0-9_-]{11})/i.test(str.trim());
+  const cleanTitle = title.trim();
+  const cleanVideoUrl = extractRawVideoUrl(videoUrlInput);
+  const cleanDesc = (description || '').trim() || null;
 
-  if (isUrl(param3)) {
-    videoUrl = param3.trim();
-    description = param4 && !isUrl(param4) ? param4.trim() : '';
-  } else {
-    description = param3 ? param3.trim() : '';
-    videoUrl = param4?.trim() || '';
+  if (!cleanTitle) {
+    return { success: false, error: "Dars nomini kiriting" };
+  }
+
+  // Auto-calculate next order_num if not provided
+  let finalOrder = orderNum;
+  if (finalOrder === undefined || finalOrder === null) {
+    const { data: lastLesson } = await supabase
+      .from('lessons')
+      .select('order_num')
+      .eq('subject_id', subjectId)
+      .order('order_num', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    finalOrder = (Number(lastLesson?.order_num) || 0) + 1;
   }
 
   // 1. Create Lesson
-  const { data: lesson, error: lessonError } = await supabase.from('lessons').insert({
-    subject_id: subjectId,
-    title: title.trim(),
-    description: description || null,
-    order_num: orderNum
-  }).select().single();
+  const { data: lesson, error: lessonError } = await supabase
+    .from('lessons')
+    .insert({
+      subject_id: subjectId,
+      title: cleanTitle,
+      description: cleanDesc,
+      order_num: finalOrder,
+    })
+    .select()
+    .single();
+
+  if (lessonError || !lesson?.id) {
+    return { success: false, error: lessonError?.message || "Dars yaratib bo'lmadi" };
+  }
+
+  // 2. Create Primary Video Material
+  if (cleanVideoUrl) {
+    const { error: materialError } = await supabase.from('materials').insert({
+      lesson_id: lesson.id,
+      title: cleanTitle,
+      type: 'video',
+      url: cleanVideoUrl,
+    });
+
+    if (materialError) {
+      // Roll back orphan lesson if video material failed
+      await supabase.from('lessons').delete().eq('id', lesson.id);
+      return { success: false, error: materialError.message };
+    }
+  }
+
+  // 3. Optional Extra PDF / Link Material
+  if (extraMaterial?.url?.trim()) {
+    const matType = extraMaterial.type || (extraMaterial.url.toLowerCase().includes('.pdf') ? 'pdf' : 'link');
+    await supabase.from('materials').insert({
+      lesson_id: lesson.id,
+      title: extraMaterial.title?.trim() || (matType === 'pdf' ? "Dars konspekti (PDF)" : "Qo'shimcha havola"),
+      type: matType,
+      url: extraMaterial.url.trim(),
+    });
+  }
+
+  return { success: true, id: lesson.id };
+}
+
+export async function updateVideoLesson(
+  lessonId: string,
+  title: string,
+  description: string,
+  videoUrlInput: string,
+  orderNum?: number,
+  extraMaterial?: { title?: string; url?: string; type?: 'pdf' | 'link' } | null
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = createClient();
+  const { extractRawVideoUrl } = await import('./video-utils');
+
+  const cleanTitle = title.trim();
+  const cleanVideoUrl = extractRawVideoUrl(videoUrlInput);
+  const cleanDesc = (description || '').trim() || null;
+
+  // 1. Update Lesson
+  const lessonUpdate: Record<string, any> = {
+    title: cleanTitle,
+    description: cleanDesc,
+  };
+  if (orderNum !== undefined && Number.isFinite(orderNum)) {
+    lessonUpdate.order_num = orderNum;
+  }
+
+  const { error: lessonError } = await supabase
+    .from('lessons')
+    .update(lessonUpdate)
+    .eq('id', lessonId);
 
   if (lessonError) return { success: false, error: lessonError.message };
 
-  // 2. Create Material (Video)
-  if (videoUrl && lesson?.id) {
-    const { error: materialError } = await supabase.from('materials').insert({
-      lesson_id: lesson.id,
-      title: "Asosiy Video",
-      type: 'video',
-      url: videoUrl
-    });
+  // 2. Update or insert primary video material
+  const { data: existingVideos } = await supabase
+    .from('materials')
+    .select('id')
+    .eq('lesson_id', lessonId)
+    .eq('type', 'video')
+    .order('created_at', { ascending: true });
 
-    if (materialError) console.warn("Material insert warning:", materialError);
+  if (cleanVideoUrl) {
+    if (existingVideos && existingVideos.length > 0) {
+      const { error: materialError } = await supabase
+        .from('materials')
+        .update({ url: cleanVideoUrl, title: cleanTitle })
+        .eq('id', existingVideos[0].id);
+      if (materialError) return { success: false, error: materialError.message };
+    } else {
+      const { error: materialError } = await supabase.from('materials').insert({
+        lesson_id: lessonId,
+        title: cleanTitle,
+        type: 'video',
+        url: cleanVideoUrl,
+      });
+      if (materialError) return { success: false, error: materialError.message };
+    }
+  }
+
+  // 3. Reconcile optional extra PDF/link attachment when explicitly passed
+  if (extraMaterial !== undefined) {
+    const { data: existingExtras } = await supabase
+      .from('materials')
+      .select('id')
+      .eq('lesson_id', lessonId)
+      .in('type', ['pdf', 'link'])
+      .order('created_at', { ascending: true });
+
+    const extraUrl = extraMaterial?.url?.trim() || '';
+    if (extraUrl) {
+      const matType = extraMaterial?.type || (extraUrl.toLowerCase().includes('.pdf') ? 'pdf' : 'link');
+      const matTitle =
+        extraMaterial?.title?.trim() ||
+        (matType === 'pdf' ? "Dars konspekti (PDF)" : "Qo'shimcha havola");
+
+      if (existingExtras && existingExtras.length > 0) {
+        await supabase
+          .from('materials')
+          .update({ url: extraUrl, title: matTitle, type: matType })
+          .eq('id', existingExtras[0].id);
+      } else {
+        await supabase.from('materials').insert({
+          lesson_id: lessonId,
+          title: matTitle,
+          type: matType,
+          url: extraUrl,
+        });
+      }
+    } else if (existingExtras && existingExtras.length > 0) {
+      await supabase.from('materials').delete().eq('id', existingExtras[0].id);
+    }
   }
 
   return { success: true };
 }
 
-export async function updateVideoLesson(lessonId: string, title: string, description: string, videoUrl: string): Promise<{ success: boolean; error?: string }> {
+export async function reorderVideoLessons(
+  orderedLessonIds: string[]
+): Promise<{ success: boolean; error?: string }> {
   const supabase = createClient();
-  
-  // 1. Update Lesson
-  const { error: lessonError } = await supabase.from('lessons').update({
-    title,
-    description
-  }).eq('id', lessonId);
-
-  if (lessonError) return { success: false, error: lessonError.message };
-
-  // 2. Update existing video material, or create one if it doesn't exist
-  const { data: existingMaterials } = await supabase.from('materials').select('id').eq('lesson_id', lessonId).eq('type', 'video');
-  
-  if (existingMaterials && existingMaterials.length > 0) {
-    const { error: materialError } = await supabase.from('materials').update({ url: videoUrl }).eq('id', existingMaterials[0].id);
-    if (materialError) return { success: false, error: materialError.message };
-  } else {
-    const { error: materialError } = await supabase.from('materials').insert({
-      lesson_id: lessonId,
-      title: "Asosiy Video",
-      type: 'video',
-      url: videoUrl
-    });
-    if (materialError) return { success: false, error: materialError.message };
+  try {
+    await Promise.all(
+      orderedLessonIds.map((id, idx) =>
+        supabase.from('lessons').update({ order_num: idx + 1 }).eq('id', id)
+      )
+    );
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Tartibni saqlab bo'lmadi" };
   }
-
-  return { success: true };
 }
 
 export async function deleteVideoLesson(lessonId: string): Promise<{ success: boolean; error?: string }> {
@@ -1331,6 +1441,10 @@ export interface VideoLesson {
   title: string;
   description: string | null;
   video_url: string;
+  order_num: number;
+  extra_material_url?: string | null;
+  extra_material_title?: string | null;
+  extra_material_type?: 'pdf' | 'link' | null;
   duration?: string;
   created_at: string;
 }
@@ -1339,21 +1453,27 @@ export async function getSubjectLessons(subjectId: string): Promise<VideoLesson[
   const supabase = createClient();
   const { data } = await supabase
     .from('lessons')
-    .select('*, materials(id, type, url)')
+    .select('*, materials(id, title, type, url, created_at)')
     .eq('subject_id', subjectId)
-    .order('order_num', { ascending: true });
+    .order('order_num', { ascending: true })
+    .order('created_at', { ascending: true });
 
-  return (data || []).map((l: any) => {
+  return (data || []).map((l: any, idx: number) => {
     const mats = Array.isArray(l.materials) ? l.materials : [];
     const videoMat = mats.find((m: any) => m.type === 'video' && m.url) || mats.find((m: any) => m.url);
+    const extraMat = mats.find((m: any) => (m.type === 'pdf' || m.type === 'link') && m.url);
     return {
       id: l.id,
       subject_id: l.subject_id,
       title: l.title,
       description: l.description || null,
       video_url: videoMat?.url || l.video_url || '',
-      duration: l.description && l.description.length <= 24 ? l.description : '15 min',
-      created_at: l.created_at
+      order_num: Number(l.order_num) || idx + 1,
+      extra_material_url: extraMat?.url || null,
+      extra_material_title: extraMat?.title || null,
+      extra_material_type: (extraMat?.type as 'pdf' | 'link') || null,
+      duration: l.description && l.description.length <= 24 ? l.description : undefined,
+      created_at: l.created_at,
     };
   });
 }

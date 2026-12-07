@@ -7,6 +7,7 @@ import { getSubjectById, getLessonsBySubjectId } from "@/lib/supabase-queries";
 import {
   getCompletedLessonIds,
   calculateSubjectProgress,
+  syncCompletedLessonsFromServer,
 } from "@/lib/lesson-progress";
 import {
   ArrowLeft,
@@ -35,6 +36,7 @@ export default function SubjectDetailPage() {
   useEffect(() => {
     const handleSync = () => setCompletedIds(getCompletedLessonIds());
     handleSync();
+    syncCompletedLessonsFromServer().then(setCompletedIds);
     window.addEventListener("promax_lesson_progress_updated", handleSync);
     return () =>
       window.removeEventListener("promax_lesson_progress_updated", handleSync);

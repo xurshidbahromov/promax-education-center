@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState, use, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
-  ArrowLeft, Plus, Edit2, Trash2, Users, Video, Clock, DollarSign,
-  GraduationCap, BookOpen, UserPlus, X, Play, CheckCircle2, Search, CheckSquare, Square, CalendarCheck
+  ArrowLeft, Plus, Edit2, Trash2, Users, Video, Clock,
+  GraduationCap, UserPlus, X, Play, CheckCircle2, Search, CheckSquare, Square,
+  CalendarCheck, ArrowUp, ArrowDown, FileDown, AlertCircle, ExternalLink
 } from "lucide-react";
 import {
   getSubjectById,
@@ -15,13 +17,15 @@ import {
   updateGroup,
   deleteGroup,
   createVideoLesson,
+  updateVideoLesson,
   deleteVideoLesson,
-  assignStudentToGroup,
+  reorderVideoLessons,
   assignMultipleStudentsToGroup,
-  removeStudentFromGroup,
   type Group,
   type VideoLesson
 } from "@/lib/admin-queries";
+import { parseVideoUrl } from "@/lib/video-utils";
+import SmartLessonVideoPlayer from "@/components/video/SmartLessonVideoPlayer";
 import { useTeachers, useStudents } from "@/hooks/useAdminData";
 
 interface PageProps {
@@ -30,6 +34,7 @@ interface PageProps {
 
 export default function SubjectDetailPage({ params }: PageProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { subjectId } = use(params);
 
   const [subject, setSubject] = useState<{ id: string; title: string; description: string | null } | null>(null);
@@ -47,12 +52,18 @@ export default function SubjectDetailPage({ params }: PageProps) {
   const [groupPrice, setGroupPrice] = useState<number | "">("");
   const [groupSaving, setGroupSaving] = useState(false);
 
-  // Lesson Modal states
+  // Lesson Create/Edit Modal states
   const [lessonModalOpen, setLessonModalOpen] = useState(false);
+  const [editingLesson, setEditingLesson] = useState<VideoLesson | null>(null);
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonUrl, setLessonUrl] = useState("");
-  const [lessonDuration, setLessonDuration] = useState("");
+  const [lessonDescription, setLessonDescription] = useState("");
+  const [lessonExtraUrl, setLessonExtraUrl] = useState("");
+  const [lessonExtraTitle, setLessonExtraTitle] = useState("");
   const [lessonSaving, setLessonSaving] = useState(false);
+
+  // In-modal Video Preview Player
+  const [previewLesson, setPreviewLesson] = useState<VideoLesson | null>(null);
 
   // Student Assignment Modal
   const [assignModalGroup, setAssignModalGroup] = useState<Group | null>(null);
@@ -63,37 +74,53 @@ export default function SubjectDetailPage({ params }: PageProps) {
   const { data: teachers = [] } = useTeachers();
   const { data: students = [] } = useStudents();
 
+  const parsedModalVideo = useMemo(() => parseVideoUrl(lessonUrl), [lessonUrl]);
+
   useEffect(() => {
+    let cancelled = false;
     async function loadData() {
       try {
-        const subData = await getSubjectById(subjectId);
+        const [subData, groupsData, lessonsData] = await Promise.all([
+          getSubjectById(subjectId),
+          getSubjectGroups(subjectId),
+          getSubjectLessons(subjectId),
+        ]);
+        if (cancelled) return;
         if (subData) {
           const cleanTitle = (subData.title || "").replace(/^[\p{Emoji}\p{Extended_Pictographic}\u200d\uFE0F\s]+/gu, '').trim() || subData.title;
           setSubject({ ...subData, title: cleanTitle });
         }
-
-        const groupsData = await getSubjectGroups(subjectId);
         setGroups(groupsData);
-
-        const lessonsData = await getSubjectLessons(subjectId);
         setLessons(lessonsData);
       } catch (e) {
         console.error("Failed to load subject detail:", e);
+        if (!cancelled) toast.error("Ma'lumotlarni yuklashda xatolik");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadData();
+    return () => { cancelled = true; };
   }, [subjectId]);
+
+  const invalidateCourseCaches = () => {
+    queryClient.invalidateQueries({ queryKey: ["subjects"] });
+    queryClient.invalidateQueries({ queryKey: ["studentSubjects"] });
+    queryClient.invalidateQueries({ queryKey: ["subjectDetail", subjectId] });
+    queryClient.invalidateQueries({ queryKey: ["lessonDetail"] });
+    queryClient.invalidateQueries({ queryKey: ["groups"] });
+  };
 
   const reloadGroups = async () => {
     const data = await getSubjectGroups(subjectId);
     setGroups(data);
+    invalidateCourseCaches();
   };
 
   const reloadLessons = async () => {
     const data = await getSubjectLessons(subjectId);
     setLessons(data);
+    invalidateCourseCaches();
   };
 
   // Group Handlers
@@ -155,32 +182,112 @@ export default function SubjectDetailPage({ params }: PageProps) {
   };
 
   // Lesson Handlers
+  const openAddLessonModal = () => {
+    setEditingLesson(null);
+    setLessonTitle("");
+    setLessonUrl("");
+    setLessonDescription("");
+    setLessonExtraUrl("");
+    setLessonExtraTitle("");
+    setLessonModalOpen(true);
+  };
+
+  const openEditLessonModal = (l: VideoLesson) => {
+    setEditingLesson(l);
+    setLessonTitle(l.title || "");
+    setLessonUrl(l.video_url || "");
+    setLessonDescription(l.description || "");
+    setLessonExtraUrl(l.extra_material_url || "");
+    setLessonExtraTitle(l.extra_material_title || "");
+    setLessonModalOpen(true);
+  };
+
   const handleSaveLesson = async () => {
-    if (!lessonTitle.trim() || !lessonUrl.trim()) return toast.error("Barcha maydonlarni to'ldiring!");
+    if (!lessonTitle.trim()) return toast.error("Dars mavzusini kiriting!");
+    if (!lessonUrl.trim()) return toast.error("Video havolasini kiriting!");
+
+    const parsed = parseVideoUrl(lessonUrl);
+    if (parsed.provider === "invalid") {
+      return toast.error(parsed.label || "Video havolasi noto'g'ri formatda!");
+    }
 
     setLessonSaving(true);
     try {
-      const res = await createVideoLesson(subjectId, lessonTitle, lessonUrl, lessonDuration);
-      if (res.success) {
-        toast.success("Video dars qo'shildi!");
-        setLessonModalOpen(false);
-        setLessonTitle(""); setLessonUrl(""); setLessonDuration("");
-        reloadLessons();
-      } else toast.error("Xatolik: " + res.error);
-    } catch (e) {
+      const extraMat = lessonExtraUrl.trim()
+        ? {
+            title: lessonExtraTitle.trim() || undefined,
+            url: lessonExtraUrl.trim(),
+            type: (lessonExtraUrl.toLowerCase().includes(".pdf") ? "pdf" : "link") as "pdf" | "link",
+          }
+        : null;
+
+      if (editingLesson) {
+        const res = await updateVideoLesson(
+          editingLesson.id,
+          lessonTitle,
+          lessonDescription,
+          lessonUrl,
+          editingLesson.order_num,
+          extraMat
+        );
+        if (res.success) {
+          toast.success("Video dars yangilandi!");
+          setLessonModalOpen(false);
+          reloadLessons();
+        } else {
+          toast.error("Xatolik: " + res.error);
+        }
+      } else {
+        const res = await createVideoLesson(
+          subjectId,
+          lessonTitle,
+          lessonUrl,
+          lessonDescription,
+          lessons.length + 1,
+          extraMat
+        );
+        if (res.success) {
+          toast.success("Video dars qo'shildi!");
+          setLessonModalOpen(false);
+          reloadLessons();
+        } else {
+          toast.error("Xatolik: " + res.error);
+        }
+      }
+    } catch (e: any) {
       console.error("Save lesson error:", e);
+      toast.error(e?.message || "Darsni saqlashda xatolik");
     } finally {
       setLessonSaving(false);
     }
   };
 
   const handleDeleteLesson = async (l: VideoLesson) => {
-    if (!confirm(`${l.title} darsini o'chirmoqchimisiz?`)) return;
+    if (!confirm(`"${l.title}" darsini o'chirmoqchimisiz?`)) return;
     const res = await deleteVideoLesson(l.id);
     if (res.success) {
       toast.success("Dars o'chirildi!");
       reloadLessons();
     } else toast.error("Xatolik: " + res.error);
+  };
+
+  const handleMoveLesson = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= lessons.length) return;
+
+    const reordered = [...lessons];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIdx, 0, moved);
+    const updatedWithNums = reordered.map((l, idx) => ({ ...l, order_num: idx + 1 }));
+    setLessons(updatedWithNums);
+
+    const res = await reorderVideoLessons(updatedWithNums.map((l) => l.id));
+    if (!res.success) {
+      toast.error("Tartibni saqlashda xatolik");
+      reloadLessons();
+    } else {
+      invalidateCourseCaches();
+    }
   };
 
   // Assign Multiple Students
@@ -364,12 +471,17 @@ export default function SubjectDetailPage({ params }: PageProps) {
       {activeTab === 'lessons' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-800 dark:text-slate-100">
-              Video Darslar
-            </h2>
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-800 dark:text-slate-100">
+                Video Darslar ({lessons.length})
+              </h2>
+              <p className="text-xs text-slate-400 font-medium mt-0.5">
+                YouTube, Shorts, Live, Vimeo, Google Drive va MP4 havolalar avtomatik moslashtiriladi
+              </p>
+            </div>
             <button
-              onClick={() => setLessonModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-blue text-white rounded-xl text-xs font-bold hover:bg-blue-600 transition-colors shadow-sm"
+              onClick={openAddLessonModal}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-blue text-white rounded-xl text-xs font-bold hover:bg-blue-600 transition-colors shadow-sm cursor-pointer"
             >
               <Plus size={16} />
               <span>Yangi Video Dars</span>
@@ -383,39 +495,135 @@ export default function SubjectDetailPage({ params }: PageProps) {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {lessons.map((lesson) => (
-                <div
-                  key={lesson.id}
-                  className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border border-slate-200/60 dark:border-slate-800/60 rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-brand-blue font-bold text-xs sm:text-sm">
-                      <Play size={15} />
-                      <span>{lesson.duration || "15 daqiqa"}</span>
-                    </div>
-                    <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base sm:text-lg">
-                      {lesson.title}
-                    </h3>
-                  </div>
+              {lessons.map((lesson, idx) => {
+                const parsed = parseVideoUrl(lesson.video_url);
+                const isInvalid = parsed.provider === "invalid";
+                return (
+                  <div
+                    key={lesson.id}
+                    className="bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl border border-slate-200/60 dark:border-slate-800/60 rounded-3xl overflow-hidden flex flex-col justify-between"
+                  >
+                    <div>
+                      {/* Thumbnail / Video Banner */}
+                      <div
+                        onClick={() => !isInvalid && setPreviewLesson(lesson)}
+                        className={`relative aspect-video w-full bg-slate-900 overflow-hidden group ${
+                          !isInvalid ? "cursor-pointer" : ""
+                        }`}
+                      >
+                        {parsed.thumbnailUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={parsed.thumbnailUrl}
+                            alt={lesson.title}
+                            className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-800 to-slate-950 text-slate-400">
+                            <Video size={34} className="opacity-45" />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-slate-950/20" />
 
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800/50 flex items-center justify-between">
-                    <a
-                      href={lesson.video_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-brand-blue transition-colors"
-                    >
-                      Videoni ko'rish
-                    </a>
-                    <button
-                      onClick={() => handleDeleteLesson(lesson)}
-                      className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                        {/* Order Badge */}
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-white text-[11px] font-extrabold tabular-nums">
+                          {idx + 1}-dars
+                        </span>
+
+                        {/* Provider Badge */}
+                        <span
+                          className={`absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-extrabold backdrop-blur-md ${
+                            isInvalid
+                              ? "bg-rose-500/90 text-white"
+                              : "bg-white/90 text-slate-900"
+                          }`}
+                        >
+                          {parsed.label}
+                        </span>
+
+                        {/* Play Button Overlay */}
+                        {!isInvalid && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="w-12 h-12 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                              <Play size={18} className="fill-slate-900 ml-0.5" />
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Info */}
+                      <div className="p-4 sm:p-5 space-y-1.5">
+                        <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-sm sm:text-base line-clamp-2 leading-snug">
+                          {lesson.title}
+                        </h3>
+                        {lesson.description && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                            {lesson.description}
+                          </p>
+                        )}
+                        {lesson.extra_material_url && (
+                          <div className="pt-1">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
+                              <FileDown size={11} />
+                              {lesson.extra_material_title || "Qo'shimcha material"}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Footer Actions: Preview, Reorder, Edit, Delete */}
+                    <div className="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={isInvalid}
+                        onClick={() => setPreviewLesson(lesson)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue hover:underline disabled:opacity-40 cursor-pointer"
+                      >
+                        <Play size={13} />
+                        <span>Ko&apos;rish</span>
+                      </button>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveLesson(idx, -1)}
+                          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 transition-colors cursor-pointer"
+                          title="Yuqoriga surish"
+                        >
+                          <ArrowUp size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === lessons.length - 1}
+                          onClick={() => handleMoveLesson(idx, 1)}
+                          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 transition-colors cursor-pointer"
+                          title="Pastga surish"
+                        >
+                          <ArrowDown size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditLessonModal(lesson)}
+                          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                          title="Tahrirlash"
+                        >
+                          <Edit2 size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLesson(lesson)}
+                          className="p-1.5 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                          title="O'chirish"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -496,61 +704,178 @@ export default function SubjectDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Lesson Create Modal */}
+      {/* Lesson Create / Edit Modal with Live Video Detection & Preview */}
       {lessonModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200/80 dark:border-slate-800 p-6 space-y-4">
-            <h3 className="font-bold text-base text-slate-800 dark:text-slate-100">
-              Yangi Video Dars Qo'shish
-            </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200/80 dark:border-slate-800 p-6 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h3 className="font-extrabold text-base text-slate-800 dark:text-slate-100">
+                {editingLesson ? "Video Darsni Tahrirlash" : "Yangi Video Dars Qo'shish"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setLessonModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Dars Mavzusi *</label>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Dars Mavzusi *
+                </label>
                 <input
                   type="text"
                   value={lessonTitle}
                   onChange={(e) => setLessonTitle(e.target.value)}
-                  placeholder="Masalan: Tenglamalar 1-qism"
-                  className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium outline-none"
+                  placeholder="Masalan: Qisqa ko'paytirish formulalari"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-brand-blue"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Video URL (YouTube/Vimeo) *</label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                    Video Havola *
+                  </label>
+                  {lessonUrl.trim() && (
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        parsedModalVideo.provider === "invalid"
+                          ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                          : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      }`}
+                    >
+                      {parsedModalVideo.provider === "invalid" ? (
+                        <AlertCircle size={11} />
+                      ) : (
+                        <CheckCircle2 size={11} />
+                      )}
+                      {parsedModalVideo.label}
+                    </span>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={lessonUrl}
                   onChange={(e) => setLessonUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium outline-none"
+                  placeholder="YouTube, Shorts, Live, Studio, Vimeo, Google Drive yoki .mp4 havola"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-medium outline-none focus:border-brand-blue"
                 />
+
+                {/* Instant Thumbnail / Status Preview */}
+                {lessonUrl.trim() && parsedModalVideo.provider !== "invalid" && (
+                  <div className="rounded-2xl overflow-hidden border border-slate-200/70 dark:border-slate-700/70 bg-slate-950">
+                    {parsedModalVideo.thumbnailUrl ? (
+                      <div className="relative aspect-video w-full max-h-44 overflow-hidden flex items-center justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={parsedModalVideo.thumbnailUrl}
+                          alt="Video preview"
+                          className="w-full h-full object-cover opacity-85"
+                        />
+                        <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-[10px] font-bold">
+                          Student kabinetida to&apos;liq avtomatik ishlaydi ✓
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="px-3.5 py-2.5 text-xs text-emerald-400 font-semibold flex items-center justify-between">
+                        <span>{parsedModalVideo.label} tayyor</span>
+                        <a
+                          href={parsedModalVideo.originalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-white/80 hover:text-white underline"
+                        >
+                          Tekshirish <ExternalLink size={11} />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Davomiyligi</label>
-                <input
-                  type="text"
-                  value={lessonDuration}
-                  onChange={(e) => setLessonDuration(e.target.value)}
-                  placeholder="Masalan: 25 min"
-                  className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium outline-none"
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Dars Tavsifi (Ixtiyoriy)
+                </label>
+                <textarea
+                  value={lessonDescription}
+                  onChange={(e) => setLessonDescription(e.target.value)}
+                  placeholder="Darsda nimalar o'rgatilishi haqida qisqacha izoh..."
+                  rows={2}
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-medium outline-none resize-none focus:border-brand-blue"
                 />
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Qo&apos;shimcha PDF / Konspekt Havolasi (Ixtiyoriy)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={lessonExtraTitle}
+                    onChange={(e) => setLessonExtraTitle(e.target.value)}
+                    placeholder="Nomi (masalan: Formula konspekti)"
+                    className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={lessonExtraUrl}
+                    onChange={(e) => setLessonExtraUrl(e.target.value)}
+                    placeholder="https://... (PDF yoki havola)"
+                    className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium outline-none"
+                  />
+                </div>
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button onClick={() => setLessonModalOpen(false)} className="px-4 py-2 text-xs font-bold text-slate-500">
+              <button
+                type="button"
+                onClick={() => setLessonModalOpen(false)}
+                className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+              >
                 Bekor qilish
               </button>
               <button
+                type="button"
                 onClick={handleSaveLesson}
                 disabled={lessonSaving}
-                className="px-4 py-2 text-xs font-bold text-white bg-brand-blue hover:bg-blue-600 rounded-xl disabled:opacity-50"
+                className="px-5 py-2.5 text-xs font-bold text-white bg-brand-blue hover:bg-blue-600 rounded-xl disabled:opacity-50 cursor-pointer"
               >
-                {lessonSaving ? "Saqlanmoqda..." : "Saqlash"}
+                {lessonSaving ? "Saqlanmoqda..." : editingLesson ? "O'zgarishlarni Saqlash" : "Darsni Qo'shish"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Live Video Preview Modal */}
+      {previewLesson && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewLesson(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-3xl overflow-hidden border border-slate-200/80 dark:border-slate-800">
+            <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <h3 className="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100 truncate">
+                {previewLesson.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPreviewLesson(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl cursor-pointer shrink-0"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <SmartLessonVideoPlayer url={previewLesson.video_url} title={previewLesson.title} />
           </div>
         </div>
       )}

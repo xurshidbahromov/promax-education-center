@@ -130,6 +130,8 @@ export default function AdminCoursesPage() {
         if (res.success) {
           toast.success("Fan yangilandi!");
           queryClient.invalidateQueries({ queryKey: ['subjects'] });
+          queryClient.invalidateQueries({ queryKey: ['studentSubjects'] });
+          queryClient.invalidateQueries({ queryKey: ['subjectDetail', editingSubject.id] });
           setModalOpen(false);
         } else {
           toast.error("Xatolik: " + res.error);
@@ -139,6 +141,7 @@ export default function AdminCoursesPage() {
         if (res.success) {
           toast.success("Yangi fan qo'shildi!");
           queryClient.invalidateQueries({ queryKey: ['subjects'] });
+          queryClient.invalidateQueries({ queryKey: ['studentSubjects'] });
           setModalOpen(false);
         } else {
           toast.error("Xatolik: " + res.error);
@@ -160,6 +163,8 @@ export default function AdminCoursesPage() {
       if (res.success) {
         toast.success("Fan o'chirildi");
         queryClient.invalidateQueries({ queryKey: ['subjects'] });
+        queryClient.invalidateQueries({ queryKey: ['studentSubjects'] });
+        queryClient.invalidateQueries({ queryKey: ['subjectDetail', id] });
       } else {
         toast.error("Xatolik: " + res.error);
       }
