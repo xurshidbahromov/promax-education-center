@@ -12,15 +12,16 @@ import {
 import {
   ArrowLeft,
   BookOpen,
-  CheckCircle2,
+  Check,
   Play,
-  PlayCircle,
+  ListVideo,
   ChevronRight,
   Search,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { soundFx } from "@/lib/sound-effects";
 import LessonsComingSoonEmblem from "@/components/ui/LessonsComingSoonEmblem";
 import PromaxEmptyState from "@/components/ui/PromaxEmptyState";
 
@@ -126,7 +127,9 @@ export default function SubjectDetailPage() {
           actions={
             <Link
               href="/dashboard/lessons"
-              className="px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 active:scale-95 transition-all"
+              data-no-sound="true"
+              onClick={() => soundFx.playNavigate()}
+              className="px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-all"
             >
               <ArrowLeft size={15} />
               <span>Fanlar ro&apos;yxatiga qaytish</span>
@@ -142,17 +145,19 @@ export default function SubjectDetailPage() {
       {/* Back Pill */}
       <Link
         href="/dashboard/lessons"
-        className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors w-fit"
+        data-no-sound="true"
+        onClick={() => soundFx.playNavigate()}
+        className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors w-fit group active:scale-[0.98]"
       >
-        <span className="w-8 h-8 rounded-full bg-white/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 flex items-center justify-center shrink-0">
-          <ArrowLeft size={15} />
+        <span className="w-8 h-8 rounded-full bg-white/92 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <ArrowLeft size={15} className="group-hover:-translate-x-0.5 transition-transform" />
         </span>
         <span>Fanlar ro&apos;yxatiga qaytish</span>
       </Link>
 
       {/* Subject Hero Card */}
-      <div className="bg-white/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 rounded-[28px] overflow-hidden">
-        <div className="w-full h-40 sm:h-52 relative bg-gradient-to-br from-brand-blue to-indigo-700 flex items-center justify-center text-white">
+      <div className="bg-white/92 dark:bg-slate-900/90 border border-slate-200/75 dark:border-slate-800 rounded-[24px] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="w-full h-40 sm:h-52 relative bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center text-white">
           {subject.cover_image ? (
             <>
               <Image
@@ -171,14 +176,14 @@ export default function SubjectDetailPage() {
         <div className="p-5 sm:p-7 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
-              <span className="text-[11px] font-extrabold uppercase tracking-widest text-brand-blue dark:text-blue-400">
+              <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
                 O&apos;quv kursi
               </span>
               <h1 className="text-2xl sm:text-3xl font-sans font-semibold text-slate-900 dark:text-white leading-tight tracking-tight">
                 {subject.title}
               </h1>
               {subject.description && (
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed max-w-2xl">
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed max-w-2xl">
                   {subject.description}
                 </p>
               )}
@@ -187,9 +192,11 @@ export default function SubjectDetailPage() {
             {nextIncompleteLesson && (
               <Link
                 href={`/dashboard/lessons/${nextIncompleteLesson.id}`}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs sm:text-sm transition-all shrink-0 active:scale-[0.98]"
+                data-no-sound="true"
+                onClick={() => soundFx.playNavigate()}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-semibold text-xs sm:text-sm transition-all shrink-0 active:scale-[0.98]"
               >
-                <Play size={15} className="fill-white" />
+                <Play size={14} className="fill-current" />
                 <span>
                   {progress.completedCount > 0 &&
                   progress.completedCount < progress.totalCount
@@ -202,23 +209,18 @@ export default function SubjectDetailPage() {
 
           {/* Course Progress Bar */}
           {lessons.length > 0 && (
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold tabular-nums">
-                <span className="text-slate-600 dark:text-slate-300">
+            <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
+                <span className="text-slate-500 dark:text-slate-400">
                   O&apos;zlashtirish ko&apos;rsatkichi
                 </span>
-                <span className="text-brand-blue dark:text-blue-400">
-                  {progress.completedCount} / {progress.totalCount} dars (
-                  {progress.percentage}%)
+                <span className="text-slate-900 dark:text-white">
+                  {progress.completedCount} / {progress.totalCount} dars ({progress.percentage}%)
                 </span>
               </div>
-              <div className="w-full h-2.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${
-                    progress.percentage === 100
-                      ? "bg-emerald-500"
-                      : "bg-gradient-to-r from-brand-blue to-emerald-500"
-                  }`}
+                  className="h-full bg-slate-900 dark:bg-white rounded-full transition-all duration-500"
                   style={{ width: `${progress.percentage}%` }}
                 />
               </div>
@@ -231,17 +233,17 @@ export default function SubjectDetailPage() {
       <div className="space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <PlayCircle className="text-amber-500 shrink-0" size={20} />
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white font-fredoka">
+            <ListVideo className="text-slate-500 dark:text-slate-400 shrink-0" size={18} />
+            <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
               Darslar ro&apos;yxati
             </h2>
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold tabular-nums">
               {lessons.length}
             </span>
           </div>
 
           {lessons.length > 0 && (
-            <div className="inline-flex items-center p-1 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 self-start sm:self-auto">
+            <div className="inline-flex items-center p-1 rounded-2xl bg-white/92 dark:bg-slate-900/90 border border-slate-200/75 dark:border-slate-800 self-start sm:self-auto">
               {(
                 [
                   { id: "all", label: "Barchasi" },
@@ -252,11 +254,15 @@ export default function SubjectDetailPage() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setFilterMode(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  data-no-sound="true"
+                  onClick={() => {
+                    soundFx.playTap();
+                    setFilterMode(tab.id);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     filterMode === tab.id
-                      ? "bg-brand-blue text-white"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                      ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
+                      : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   {tab.label}
@@ -267,7 +273,7 @@ export default function SubjectDetailPage() {
         </div>
 
         {lessons.length > 4 && (
-          <div className="relative flex items-center bg-white/90 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200/70 dark:border-slate-800 focus-within:border-brand-blue transition-colors">
+          <div className="relative flex items-center bg-white/92 dark:bg-slate-900/90 p-1.5 rounded-2xl border border-slate-200/75 dark:border-slate-800 focus-within:border-slate-400 dark:focus-within:border-slate-600 transition-colors">
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 shrink-0">
               <Search size={14} />
             </div>
@@ -281,7 +287,11 @@ export default function SubjectDetailPage() {
             {searchQuery.trim() && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                data-no-sound="true"
+                onClick={() => {
+                  soundFx.playTap();
+                  setSearchQuery("");
+                }}
                 className="w-7 h-7 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X size={13} />
@@ -291,7 +301,7 @@ export default function SubjectDetailPage() {
         )}
 
         {lessons.length === 0 ? (
-          <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl rounded-[28px] border border-white/70 dark:border-slate-800/70 p-8 sm:p-10 flex flex-col items-center text-center gap-3.5">
+          <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl rounded-[24px] border border-white/70 dark:border-slate-800/70 p-8 sm:p-10 flex flex-col items-center text-center gap-3.5">
             <LessonsComingSoonEmblem />
             <div className="space-y-1 max-w-sm">
               <h3 className="text-base sm:text-lg font-semibold font-sans tracking-tight text-slate-900 dark:text-white">
@@ -304,13 +314,17 @@ export default function SubjectDetailPage() {
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Link
                 href="/dashboard/tests"
-                className="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors"
+                data-no-sound="true"
+                onClick={() => soundFx.playNavigate()}
+                className="px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold transition-colors"
               >
                 Online testlar
               </Link>
               <Link
                 href="/dashboard/lessons"
-                className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors"
+                data-no-sound="true"
+                onClick={() => soundFx.playNavigate()}
+                className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
               >
                 Barcha fanlar
               </Link>
@@ -324,36 +338,34 @@ export default function SubjectDetailPage() {
             description="Filtr yoki qidiruv so'zini o'zgartirib qayta urinib ko'ring."
           />
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {filteredLessons.map(({ lesson, order }) => {
               const isDone = completedSet.has(lesson.id);
               return (
                 <Link
                   href={`/dashboard/lessons/${lesson.id}`}
                   key={lesson.id}
-                  className={`rounded-2xl border p-3.5 sm:p-4 transition-all active:scale-[0.99] flex items-center gap-3.5 group bg-white/90 dark:bg-slate-900/90 ${
-                    isDone
-                      ? "border-emerald-500/30 dark:border-emerald-500/25"
-                      : "border-slate-200/70 dark:border-slate-800 hover:border-brand-blue/40"
-                  }`}
+                  data-no-sound="true"
+                  onClick={() => soundFx.playNavigate()}
+                  className="rounded-2xl border border-slate-200/75 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 p-3.5 sm:p-4 transition-all active:scale-[0.99] flex items-center gap-3.5 group bg-white/92 dark:bg-slate-900/90"
                 >
                   <div
-                    className={`w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-xl flex items-center justify-center font-extrabold text-sm tabular-nums transition-colors ${
+                    className={`w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-xl flex items-center justify-center font-semibold text-sm tabular-nums transition-colors ${
                       isDone
-                        ? "bg-emerald-500 text-white"
-                        : "bg-brand-blue/10 dark:bg-brand-blue/20 text-brand-blue dark:text-blue-400 group-hover:bg-brand-blue group-hover:text-white"
+                        ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:bg-slate-900 group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-slate-900"
                     }`}
                   >
-                    {isDone ? <CheckCircle2 size={19} /> : order}
+                    {isDone ? <Check size={17} strokeWidth={2.5} /> : order}
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white line-clamp-2 sm:line-clamp-1">
+                      <h3 className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-white line-clamp-2 sm:line-clamp-1">
                         {lesson.title}
                       </h3>
                       {isDone && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                           Tugatilgan
                         </span>
                       )}
@@ -365,11 +377,11 @@ export default function SubjectDetailPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 text-xs font-bold text-slate-400 group-hover:text-brand-blue transition-colors shrink-0">
+                  <div className="flex items-center gap-1 text-xs font-semibold text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white transition-colors shrink-0">
                     <span className="hidden sm:inline">
                       {isDone ? "Qayta ko'rish" : "Boshlash"}
                     </span>
-                    <ChevronRight size={17} />
+                    <ChevronRight size={16} />
                   </div>
                 </Link>
               );

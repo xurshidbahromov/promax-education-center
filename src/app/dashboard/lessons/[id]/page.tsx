@@ -26,10 +26,9 @@ import {
   FileDown,
   ExternalLink,
   Link as LinkIcon,
-  CheckCircle2,
+  Check,
   Play,
   ListVideo,
-  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -199,8 +198,12 @@ export default function LessonDetailPage() {
           actions={
             <button
               type="button"
-              onClick={() => router.push("/dashboard/lessons")}
-              className="px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+              data-no-sound="true"
+              onClick={() => {
+                soundFx.playNavigate();
+                router.push("/dashboard/lessons");
+              }}
+              className="px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
             >
               <ArrowLeft size={15} />
               <span>Darslar ro&apos;yxatiga qaytish</span>
@@ -230,25 +233,27 @@ export default function LessonDetailPage() {
             href={material.url}
             target="_blank"
             rel="noopener noreferrer"
+            data-no-sound="true"
             onClick={() => {
+              soundFx.playTap();
               if (!primaryVideo) handleAutoComplete();
             }}
-            className="flex items-center justify-between gap-3 p-3.5 sm:p-4 bg-white/90 dark:bg-slate-900/90 rounded-2xl border border-slate-200/70 dark:border-slate-800 hover:border-brand-blue/40 active:scale-[0.99] transition-all"
+            className="flex items-center justify-between gap-3 p-3.5 sm:p-4 bg-white/92 dark:bg-slate-900/90 rounded-2xl border border-slate-200/75 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 active:scale-[0.99] transition-all group"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
-                <FileDown size={19} />
+              <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
+                <FileDown size={18} />
               </div>
               <div className="min-w-0">
-                <span className="font-bold text-sm text-slate-900 dark:text-white block truncate">
+                <span className="font-semibold text-sm text-slate-900 dark:text-white block truncate">
                   {material.title}
                 </span>
-                <span className="text-[11px] font-semibold text-slate-400">
+                <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
                   PDF qo&apos;llanma / konspekt
                 </span>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-blue px-3 py-1.5 bg-brand-blue/10 rounded-xl shrink-0">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-900 group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-slate-900 rounded-xl transition-colors shrink-0">
               <span>Ochish</span>
               <ExternalLink size={12} />
             </span>
@@ -260,25 +265,27 @@ export default function LessonDetailPage() {
             href={material.url}
             target="_blank"
             rel="noopener noreferrer"
+            data-no-sound="true"
             onClick={() => {
+              soundFx.playTap();
               if (!primaryVideo) handleAutoComplete();
             }}
-            className="flex items-center justify-between gap-3 p-3.5 sm:p-4 bg-white/90 dark:bg-slate-900/90 rounded-2xl border border-slate-200/70 dark:border-slate-800 hover:border-brand-blue/40 active:scale-[0.99] transition-all"
+            className="flex items-center justify-between gap-3 p-3.5 sm:p-4 bg-white/92 dark:bg-slate-900/90 rounded-2xl border border-slate-200/75 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 active:scale-[0.99] transition-all group"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-brand-blue/10 text-brand-blue dark:text-blue-400 flex items-center justify-center shrink-0">
-                <LinkIcon size={19} />
+              <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
+                <LinkIcon size={18} />
               </div>
               <div className="min-w-0">
-                <span className="font-bold text-sm text-slate-900 dark:text-white block truncate">
+                <span className="font-semibold text-sm text-slate-900 dark:text-white block truncate">
                   {material.title}
                 </span>
-                <span className="text-[11px] font-semibold text-slate-400">
+                <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
                   Qo&apos;shimcha havola
                 </span>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-blue px-3 py-1.5 bg-brand-blue/10 rounded-xl shrink-0">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-900 group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-slate-900 rounded-xl transition-colors shrink-0">
               <span>O&apos;tish</span>
               <ExternalLink size={12} />
             </span>
@@ -309,18 +316,22 @@ export default function LessonDetailPage() {
 
   return (
     <div className="space-y-4 sm:space-y-5 pb-12 max-w-6xl mx-auto pt-1 sm:pt-2">
-      {/* ── COMPACT TOP NAVIGATION BAR (No manual completion button!) ── */}
+      {/* ── COMPACT TOP NAVIGATION BAR ── */}
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() =>
-            lesson.subject_id
-              ? router.push(`/dashboard/subjects/${lesson.subject_id}`)
-              : router.back()
-          }
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer group"
+          data-no-sound="true"
+          onClick={() => {
+            soundFx.playNavigate();
+            if (lesson.subject_id) {
+              router.push(`/dashboard/subjects/${lesson.subject_id}`);
+            } else {
+              router.back();
+            }
+          }}
+          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer group active:scale-[0.98]"
         >
-          <span className="w-8 h-8 rounded-full bg-white/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <span className="w-8 h-8 rounded-full bg-white/92 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <ArrowLeft size={15} className="group-hover:-translate-x-0.5 transition-transform" />
           </span>
           <span>Fanga qaytish</span>
@@ -328,13 +339,13 @@ export default function LessonDetailPage() {
 
         <div className="flex items-center gap-2">
           {currentIdx !== -1 && siblingLessons.length > 0 && (
-            <span className="px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold tabular-nums">
+            <span className="px-3 py-1.5 rounded-full bg-white/92 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold tabular-nums">
               Dars {currentIdx + 1} / {siblingLessons.length}
             </span>
           )}
           {completed && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-xs font-extrabold">
-              <CheckCircle2 size={14} />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold">
+              <Check size={13} strokeWidth={2.5} />
               <span>Tugatilgan</span>
             </span>
           )}
@@ -346,7 +357,7 @@ export default function LessonDetailPage() {
         {/* LEFT / MAIN COLUMN: Video-First Card + Extra Materials + Next/Prev */}
         <div className="space-y-4 sm:space-y-5 min-w-0">
           {/* Unified Cinema Video + Lesson Details Card */}
-          <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/70 dark:border-slate-800 rounded-[26px] overflow-hidden">
+          <div className="bg-white/92 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/75 dark:border-slate-800 rounded-[24px] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             {/* Primary Video Player (Top, Edge-to-Edge inside card) */}
             {primaryVideo ? (
               <div className="relative">
@@ -357,12 +368,10 @@ export default function LessonDetailPage() {
                   onProgress={setWatchProgress}
                   onComplete={handleAutoComplete}
                 />
-                {/* Sleek 3px Watch Progress Strip */}
-                <div className="h-1 w-full bg-slate-200/80 dark:bg-slate-800">
+                {/* Crisp 3px Watch Progress Strip */}
+                <div className="h-[3px] w-full bg-slate-100 dark:bg-slate-800">
                   <div
-                    className={`h-full transition-all duration-500 ${
-                      completed ? "bg-emerald-500" : "bg-amber-500"
-                    }`}
+                    className="h-full bg-slate-900 dark:bg-white transition-all duration-500"
                     style={{ width: `${completed ? 100 : watchProgress}%` }}
                   />
                 </div>
@@ -372,7 +381,7 @@ export default function LessonDetailPage() {
                 <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
                   <FileText size={22} />
                 </div>
-                <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                   Hozircha bu darsga video yoki material yuklanmagan
                 </p>
               </div>
@@ -380,34 +389,36 @@ export default function LessonDetailPage() {
 
             {/* Lesson Title, Description & Auto-Completion Status */}
             <div className="p-5 sm:p-6 space-y-3">
-              <h1 className="text-lg sm:text-2xl font-sans font-semibold text-slate-900 dark:text-white leading-snug tracking-tight">
+              <h1 className="text-lg sm:text-[22px] font-sans font-semibold text-slate-900 dark:text-white leading-snug tracking-tight">
                 {lesson.title}
               </h1>
 
               {lesson.description && (
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
                   {lesson.description}
                 </p>
               )}
 
-              {/* Subtle status row */}
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+              {/* Quiet monochrome status row */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                 {completed ? (
-                  <span className="inline-flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 size={15} />
-                    <span>Bu dars muvaffaqiyatli o&apos;zlashtirildi</span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
+                    <span className="w-4 h-4 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 inline-flex items-center justify-center shrink-0">
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                    <span>Dars muvaffaqiyatli o&apos;zlashtirildi</span>
                   </span>
                 ) : primaryVideo ? (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-500 dark:text-slate-400">
-                    <Sparkles size={14} className="text-amber-500 shrink-0" />
+                  <span className="inline-flex items-center gap-2 font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" />
                     <span>
                       {watchProgress > 0
                         ? `Ko'rildi: ${watchProgress}% — video oxirida avtomatik tugatiladi`
-                        : "Video oxirigacha ko'rilganda dars avtomatik tugatiladi"}
+                        : "Video oxirigacha ko'rilganda avtomatik tugatiladi"}
                     </span>
                   </span>
                 ) : (
-                  <span className="text-slate-400 font-medium">
+                  <span className="text-slate-400 dark:text-slate-500 font-medium">
                     Materiallarni o&apos;qib chiqqaningizda avtomatik tugatiladi
                   </span>
                 )}
@@ -417,7 +428,9 @@ export default function LessonDetailPage() {
                     href={primaryVideoParsed.originalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 hover:text-brand-blue transition-colors"
+                    data-no-sound="true"
+                    onClick={() => soundFx.playTap()}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
                   >
                     <span>Tashqi oynada ochish</span>
                     <ExternalLink size={11} />
@@ -430,10 +443,10 @@ export default function LessonDetailPage() {
           {/* Extra Materials Section (PDFs, Links, Notes, Additional Videos) */}
           {extraMaterials.length > 0 && (
             <div className="space-y-3">
-              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+              <h2 className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500 px-1">
                 Qo&apos;shimcha materiallar ({extraMaterials.length})
               </h2>
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {extraMaterials.map((mat) => (
                   <div key={mat.id}>{renderExtraMaterial(mat)}</div>
                 ))}
@@ -451,19 +464,21 @@ export default function LessonDetailPage() {
               {prevLesson && (
                 <Link
                   href={`/dashboard/lessons/${prevLesson.id}`}
-                  className="flex items-center gap-3 p-4 rounded-[20px] bg-white/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-all group active:scale-[0.99]"
+                  data-no-sound="true"
+                  onClick={() => soundFx.playNavigate()}
+                  className="flex items-center gap-3 p-4 rounded-[20px] bg-white/92 dark:bg-slate-900/90 border border-slate-200/75 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-all group active:scale-[0.99]"
                 >
-                  <span className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 group-hover:text-slate-900 dark:group-hover:text-white shrink-0 transition-colors">
+                  <span className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white shrink-0 transition-colors">
                     <ArrowLeft
                       size={16}
                       className="group-hover:-translate-x-0.5 transition-transform"
                     />
                   </span>
                   <div className="min-w-0 flex-1 text-left">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
                       Oldingi dars
                     </span>
-                    <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 truncate block">
+                    <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate block">
                       {prevLesson.title}
                     </span>
                   </div>
@@ -473,17 +488,19 @@ export default function LessonDetailPage() {
               {nextLesson && (
                 <Link
                   href={`/dashboard/lessons/${nextLesson.id}`}
+                  data-no-sound="true"
+                  onClick={() => soundFx.playNavigate()}
                   className="flex items-center justify-between gap-3 p-4 rounded-[20px] bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 transition-all group active:scale-[0.99]"
                 >
                   <div className="min-w-0 flex-1 text-left">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/65 dark:text-slate-500 block">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-white/60 dark:text-slate-500 block">
                       Keyingi dars
                     </span>
-                    <span className="text-xs sm:text-sm font-bold truncate block">
+                    <span className="text-xs sm:text-sm font-semibold truncate block">
                       {nextLesson.title}
                     </span>
                   </div>
-                  <span className="w-9 h-9 rounded-xl bg-white/15 dark:bg-slate-900/10 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl bg-white/12 dark:bg-slate-900/10 flex items-center justify-center shrink-0">
                     <ArrowRight
                       size={16}
                       className="group-hover:translate-x-0.5 transition-transform"
@@ -497,29 +514,29 @@ export default function LessonDetailPage() {
 
         {/* RIGHT SIDEBAR (Desktop) / BOTTOM PLAYLIST (Mobile): Course Curriculum */}
         {siblingLessons.length > 1 && (
-          <aside className="bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200/70 dark:border-slate-800 rounded-[26px] p-4 sm:p-5 space-y-4 lg:sticky lg:top-20">
+          <aside className="bg-white/92 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/75 dark:border-slate-800 rounded-[24px] p-4 sm:p-5 space-y-4 lg:sticky lg:top-20 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ListVideo size={17} className="text-brand-blue shrink-0" />
-                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  <ListVideo size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">
                     Darslar ro&apos;yxati
                   </h2>
                 </div>
-                <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  {subjectProgress.completedCount}/{subjectProgress.totalCount}
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                  {subjectProgress.completedCount} / {subjectProgress.totalCount}
                 </span>
               </div>
 
               <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                  className="h-full bg-slate-900 dark:bg-white rounded-full transition-all duration-500"
                   style={{ width: `${subjectProgress.percentage}%` }}
                 />
               </div>
             </div>
 
-            <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-0.5 custom-scrollbar">
+            <div className="space-y-1 max-h-[420px] overflow-y-auto pr-0.5 custom-scrollbar">
               {siblingLessons.map((item, idx) => {
                 const isCurrent = item.id === lesson.id;
                 const isDone = completedSet.has(item.id);
@@ -527,32 +544,44 @@ export default function LessonDetailPage() {
                   <Link
                     key={item.id}
                     href={`/dashboard/lessons/${item.id}`}
-                    className={`flex items-center gap-3 p-2.5 rounded-2xl transition-all border ${
+                    data-no-sound="true"
+                    onClick={() => {
+                      if (!isCurrent) soundFx.playNavigate();
+                    }}
+                    className={`flex items-center gap-3 p-2.5 rounded-2xl transition-all border active:scale-[0.99] ${
                       isCurrent
-                        ? "bg-brand-blue/10 dark:bg-brand-blue/15 border-brand-blue/30 text-brand-blue dark:text-blue-300"
-                        : "bg-transparent border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300"
+                        ? "bg-slate-100/95 dark:bg-slate-800/90 border-slate-200/90 dark:border-slate-700 text-slate-900 dark:text-white"
+                        : "bg-transparent border-transparent hover:bg-slate-100/70 dark:hover:bg-slate-800/50 text-slate-600 dark:text-slate-300"
                     }`}
                   >
                     <span
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 tabular-nums ${
-                        isDone
-                          ? "bg-emerald-500 text-white"
-                          : isCurrent
-                          ? "bg-brand-blue text-white"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                      className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-semibold shrink-0 tabular-nums transition-colors ${
+                        isCurrent
+                          ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
+                          : isDone
+                          ? "bg-slate-200/80 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                          : "bg-slate-100 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400"
                       }`}
                     >
-                      {isDone ? (
-                        <CheckCircle2 size={14} />
-                      ) : isCurrent ? (
-                        <Play size={11} className="fill-current ml-0.5" />
+                      {isCurrent ? (
+                        isDone ? (
+                          <Check size={13} strokeWidth={2.75} />
+                        ) : (
+                          <Play size={11} className="fill-current ml-0.5" />
+                        )
+                      ) : isDone ? (
+                        <Check size={13} strokeWidth={2.5} />
                       ) : (
                         idx + 1
                       )}
                     </span>
                     <span
                       className={`text-xs leading-snug line-clamp-2 flex-1 min-w-0 ${
-                        isCurrent ? "font-bold" : "font-semibold"
+                        isCurrent
+                          ? "font-semibold text-slate-900 dark:text-white"
+                          : isDone
+                          ? "font-medium text-slate-500 dark:text-slate-400"
+                          : "font-medium text-slate-700 dark:text-slate-300"
                       }`}
                     >
                       {item.title}

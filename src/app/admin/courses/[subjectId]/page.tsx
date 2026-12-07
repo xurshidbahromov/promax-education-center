@@ -27,6 +27,7 @@ import {
 import { parseVideoUrl } from "@/lib/video-utils";
 import SmartLessonVideoPlayer from "@/components/video/SmartLessonVideoPlayer";
 import { useTeachers, useStudents } from "@/hooks/useAdminData";
+import { soundFx } from "@/lib/sound-effects";
 
 interface PageProps {
   params: Promise<{ subjectId: string }>;
@@ -183,6 +184,7 @@ export default function SubjectDetailPage({ params }: PageProps) {
 
   // Lesson Handlers
   const openAddLessonModal = () => {
+    soundFx.playModalOpen();
     setEditingLesson(null);
     setLessonTitle("");
     setLessonUrl("");
@@ -193,6 +195,7 @@ export default function SubjectDetailPage({ params }: PageProps) {
   };
 
   const openEditLessonModal = (l: VideoLesson) => {
+    soundFx.playModalOpen();
     setEditingLesson(l);
     setLessonTitle(l.title || "");
     setLessonUrl(l.video_url || "");
@@ -231,6 +234,7 @@ export default function SubjectDetailPage({ params }: PageProps) {
           extraMat
         );
         if (res.success) {
+          soundFx.playSuccess();
           toast.success("Video dars yangilandi!");
           setLessonModalOpen(false);
           reloadLessons();
@@ -247,6 +251,7 @@ export default function SubjectDetailPage({ params }: PageProps) {
           extraMat
         );
         if (res.success) {
+          soundFx.playSuccess();
           toast.success("Video dars qo'shildi!");
           setLessonModalOpen(false);
           reloadLessons();
@@ -480,8 +485,10 @@ export default function SubjectDetailPage({ params }: PageProps) {
               </p>
             </div>
             <button
+              type="button"
+              data-no-sound="true"
               onClick={openAddLessonModal}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-blue text-white rounded-xl text-xs font-bold hover:bg-blue-600 transition-colors shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl text-xs font-semibold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <Plus size={16} />
               <span>Yangi Video Dars</span>
@@ -506,7 +513,12 @@ export default function SubjectDetailPage({ params }: PageProps) {
                     <div>
                       {/* Thumbnail / Video Banner */}
                       <div
-                        onClick={() => !isInvalid && setPreviewLesson(lesson)}
+                        onClick={() => {
+                          if (!isInvalid) {
+                            soundFx.playModalOpen();
+                            setPreviewLesson(lesson);
+                          }
+                        }}
                         className={`relative aspect-video w-full bg-slate-900 overflow-hidden group ${
                           !isInvalid ? "cursor-pointer" : ""
                         }`}
@@ -563,7 +575,7 @@ export default function SubjectDetailPage({ params }: PageProps) {
                         )}
                         {lesson.extra_material_url && (
                           <div className="pt-1">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold">
                               <FileDown size={11} />
                               {lesson.extra_material_title || "Qo'shimcha material"}
                             </span>
@@ -576,9 +588,13 @@ export default function SubjectDetailPage({ params }: PageProps) {
                     <div className="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between gap-2">
                       <button
                         type="button"
+                        data-no-sound="true"
                         disabled={isInvalid}
-                        onClick={() => setPreviewLesson(lesson)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue hover:underline disabled:opacity-40 cursor-pointer"
+                        onClick={() => {
+                          soundFx.playModalOpen();
+                          setPreviewLesson(lesson);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white disabled:opacity-40 cursor-pointer"
                       >
                         <Play size={13} />
                         <span>Ko&apos;rish</span>
@@ -605,6 +621,7 @@ export default function SubjectDetailPage({ params }: PageProps) {
                         </button>
                         <button
                           type="button"
+                          data-no-sound="true"
                           onClick={() => openEditLessonModal(lesson)}
                           className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
                           title="Tahrirlash"
@@ -781,7 +798,7 @@ export default function SubjectDetailPage({ params }: PageProps) {
                         </span>
                       </div>
                     ) : (
-                      <div className="px-3.5 py-2.5 text-xs text-emerald-400 font-semibold flex items-center justify-between">
+                      <div className="px-3.5 py-2.5 text-xs text-slate-200 font-semibold flex items-center justify-between">
                         <span>{parsedModalVideo.label} tayyor</span>
                         <a
                           href={parsedModalVideo.originalUrl}

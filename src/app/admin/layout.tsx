@@ -31,6 +31,8 @@ import { createClient } from "@/utils/supabase/client";
 import RealtimeSyncEnabler from "@/components/RealtimeSyncEnabler";
 import SidebarBetaWidget from "@/components/ui/SidebarBetaWidget";
 import AdminReveal from "@/components/ui/AdminReveal";
+import SoundToggle from "@/components/ui/SoundToggle";
+import { soundFx } from "@/lib/sound-effects";
 
 export default function AdminLayout({
   children,
@@ -128,6 +130,29 @@ export default function AdminLayout({
     toast.error("Ushbu bo'limga faqat Bosh Admin kirishi mumkin");
     router.replace('/admin');
   }, [pathname, userInfo, authorized, isRestrictedRoute, router]);
+
+  // Global tactile click & navigation micro-sounds in Admin Panel
+  useEffect(() => {
+    const handleInteractiveClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const interactive = target.closest(
+        'button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]'
+      ) as HTMLElement | null;
+      if (!interactive) return;
+      if (interactive.dataset.noSound === "true" || interactive.closest('[data-no-sound="true"]')) return;
+      if ((interactive as HTMLButtonElement).disabled || interactive.getAttribute("aria-disabled") === "true") return;
+
+      if (interactive.tagName === "A") {
+        soundFx.playNavigate();
+      } else {
+        soundFx.playTap();
+      }
+    };
+
+    document.addEventListener("click", handleInteractiveClick, true);
+    return () => document.removeEventListener("click", handleInteractiveClick, true);
+  }, []);
 
   // Format date on client reliably without browser locale ICU bugs (e.g. M08)
   useEffect(() => {
@@ -355,12 +380,14 @@ export default function AdminLayout({
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3.5">
             <span className="hidden md:block text-xs font-bold text-slate-500 dark:text-slate-400 capitalize">
               {currentDate}
             </span>
 
             <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden md:block" />
+
+            <SoundToggle />
 
             {/* Quick Actions / Notifications */}
             <Link

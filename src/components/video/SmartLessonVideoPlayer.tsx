@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ExternalLink, Play, VideoOff } from "lucide-react";
 import { parseVideoUrl } from "@/lib/video-utils";
+import { soundFx } from "@/lib/sound-effects";
 
 interface SmartLessonVideoPlayerProps {
   url: string;
@@ -216,11 +217,11 @@ export default function SmartLessonVideoPlayer({
   if (source.provider === "invalid" || !source.embedUrl) {
     return (
       <div className="aspect-video w-full bg-slate-900 text-slate-300 flex flex-col items-center justify-center p-6 text-center gap-3">
-        <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-amber-400">
-          <VideoOff size={24} />
+        <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-white/80">
+          <VideoOff size={22} />
         </div>
         <div className="space-y-1 max-w-sm">
-          <p className="text-sm font-bold text-white">Video havolasi noto&apos;g&apos;ri yoki topilmadi</p>
+          <p className="text-sm font-semibold text-white">Video havolasi noto&apos;g&apos;ri yoki topilmadi</p>
           <p className="text-xs text-slate-400">
             Ustoz yoki admin video havolasini tekshirishi kerak.
           </p>
@@ -230,7 +231,9 @@ export default function SmartLessonVideoPlayer({
             href={source.originalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors"
+            data-no-sound="true"
+            onClick={() => soundFx.playTap()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors"
           >
             <span>Havolani alohida ochish</span>
             <ExternalLink size={13} />
@@ -245,13 +248,15 @@ export default function SmartLessonVideoPlayer({
     if (directError) {
       return (
         <div className="aspect-video w-full bg-slate-900 text-slate-300 flex flex-col items-center justify-center p-6 text-center gap-3">
-          <AlertCircle size={26} className="text-amber-400" />
-          <p className="text-sm font-bold text-white">Videoni yuklab bo&apos;lmadi</p>
+          <AlertCircle size={24} className="text-white/80" />
+          <p className="text-sm font-semibold text-white">Videoni yuklab bo&apos;lmadi</p>
           <a
             href={source.originalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors"
+            data-no-sound="true"
+            onClick={() => soundFx.playTap()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors"
           >
             <span>Videoni alohida oynada ochish</span>
             <ExternalLink size={13} />
@@ -300,18 +305,22 @@ export default function SmartLessonVideoPlayer({
             />
           )}
           <div className="relative z-10 flex flex-col items-center gap-3 max-w-sm">
-            <div className="w-12 h-12 rounded-2xl bg-red-500/20 border border-red-500/30 text-red-400 flex items-center justify-center">
-              <Play size={22} className="fill-current ml-0.5" />
+            <div className="w-12 h-12 rounded-2xl bg-white/12 border border-white/20 text-white flex items-center justify-center">
+              <Play size={20} className="fill-current ml-0.5" />
             </div>
-            <p className="text-sm font-bold text-white">
+            <p className="text-sm font-semibold text-white">
               Bu YouTube videosi sayt ichida ko&apos;rsatishga cheklangan
             </p>
             <a
               href={source.originalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => triggerComplete()}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition-colors"
+              data-no-sound="true"
+              onClick={() => {
+                soundFx.playTap();
+                triggerComplete();
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white text-slate-900 hover:bg-slate-100 text-xs font-semibold transition-colors"
             >
               <span>YouTube&apos;da ko&apos;rish</span>
               <ExternalLink size={13} />
