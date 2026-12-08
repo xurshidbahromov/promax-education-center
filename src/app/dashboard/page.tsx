@@ -124,19 +124,18 @@ export default function DashboardPage() {
         {isLoading ? (
           <DashboardHomeSkeleton />
         ) : (<>
-          {/* ── 1. HERO GREETING & COMPACT STREAK ── */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
-                {greeting}, <span className="font-semibold text-slate-700 dark:text-slate-200">{firstName}!</span>
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-sans font-semibold text-slate-900 dark:text-white leading-tight tracking-tight">
-                Bugun nima o'rganamiz?
-              </h1>
-            </div>
-
-            <DailyStreakCard userId={user?.id} />
+          {/* ── 1. HERO GREETING ── */}
+          <div className="flex flex-col gap-0.5">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
+              {greeting}, <span className="font-semibold text-slate-700 dark:text-slate-200">{firstName}!</span>
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-sans font-semibold text-slate-900 dark:text-white leading-tight tracking-tight">
+              Bugun nima o&apos;rganamiz?
+            </h1>
           </div>
+
+          {/* ── 1.5 DAILY STREAK STRIP (Dedicated full-width row on mobile & desktop) ── */}
+          <DailyStreakCard userId={user?.id} />
 
           {/* ── 2. ONLAYN OLIMPIADALAR & XALQARO MUSOBAQALAR (Eng tepada) ── */}
           <div className="flex flex-col gap-4">

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Flame, Sparkles, Coins, Check, X } from "lucide-react";
+import { Flame, Sparkles, Coins, Check, X, ChevronRight } from "lucide-react";
 import {
   getCachedStreak,
   getCurrentWeekStatus,
@@ -207,39 +207,44 @@ export default function DailyStreakCard({ userId }: DailyStreakCardProps) {
 
   return (
     <>
-      {/* Shop-aligned Streak Capsule (matching Coins Balance Card) */}
+      {/* Dedicated Full-Width Streak Bar (Mobile compact + Desktop balanced layout) */}
       <div
         role="button"
         tabIndex={0}
         onClick={() => setExpanded(true)}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setExpanded(true); }}
-        className="group relative flex items-center justify-between gap-2.5 sm:gap-4 bg-white/60 dark:bg-slate-900/60 hover:bg-white/80 dark:hover:bg-slate-900/80 backdrop-blur-xl rounded-[2rem] px-3.5 py-2.5 sm:px-4 sm:py-3 border border-white/60 dark:border-slate-800/60 shadow-none transition-colors duration-200 cursor-pointer select-none shrink-0"
+        className="group relative w-full flex items-center justify-between gap-2.5 sm:gap-5 bg-white/65 dark:bg-slate-900/65 hover:bg-white/85 dark:hover:bg-slate-900/85 backdrop-blur-xl rounded-[1.5rem] sm:rounded-[1.75rem] px-3.5 py-2.5 sm:px-5 sm:py-3.5 border border-white/65 dark:border-slate-800/70 transition-colors duration-200 cursor-pointer select-none"
         title="Batafsil ko'rish uchun bosing"
       >
-        {/* Left: Solid Amber Icon Box & Count (Shop Balance Card style) */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-9 h-9 rounded-2xl bg-amber-500 text-white flex items-center justify-center transition-transform group-hover:scale-105 shrink-0 shadow-none">
+        {/* Left: Flame Icon & Streak Count */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center transition-transform group-hover:scale-105 shrink-0">
             <Flame size={18} />
           </div>
           <div className="flex flex-col leading-none">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider hidden sm:block mb-0.5">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider hidden sm:block mb-1">
               Kunlik Faollik
             </span>
-            <span className="text-base sm:text-lg font-semibold font-sans tracking-tight text-slate-800 dark:text-white whitespace-nowrap tabular-nums leading-none">
-              {current} <span className="text-xs font-bold text-amber-500">kun</span>
-            </span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-base sm:text-lg font-semibold font-sans tracking-tight text-slate-900 dark:text-white whitespace-nowrap tabular-nums leading-none">
+                {current} <span className="text-xs font-bold text-amber-500">kun</span>
+              </span>
+              <span className="hidden md:inline-block text-[11px] font-medium text-slate-400 dark:text-slate-500 tabular-nums">
+                • Rekord: {longest} kun
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Hairline Divider */}
-        <div className="w-px h-6 bg-slate-200/70 dark:bg-slate-800 shrink-0" />
+        <div className="w-px h-6 sm:h-7 bg-slate-200/70 dark:bg-slate-800 shrink-0" />
 
         {/* Middle: 7 Clean Circular Day Indicators */}
-        <div className="flex items-center justify-between flex-1 max-w-[215px] sm:max-w-none sm:flex-initial gap-1 sm:gap-2">
+        <div className="flex items-center justify-between flex-1 max-w-[215px] sm:max-w-[360px] gap-1 sm:gap-3">
           {weekStatus.map((day) => (
             <div key={day.dateStr} className="flex flex-col items-center gap-1">
               <span
-                className={`text-[9px] font-bold uppercase leading-none transition-colors ${
+                className={`text-[9px] sm:text-[10px] font-bold uppercase leading-none transition-colors ${
                   day.isToday
                     ? "text-amber-500"
                     : "text-slate-400 dark:text-slate-500"
@@ -249,7 +254,7 @@ export default function DailyStreakCard({ userId }: DailyStreakCardProps) {
               </span>
 
               <div
-                className={`w-[18px] h-[18px] sm:w-5 sm:h-5 rounded-full flex items-center justify-center transition-all ${
+                className={`w-[18px] h-[18px] sm:w-6 sm:h-6 rounded-full flex items-center justify-center transition-all ${
                   day.isActive
                     ? day.isToday
                       ? "bg-amber-500 text-white ring-2 ring-amber-500/25"
@@ -260,9 +265,9 @@ export default function DailyStreakCard({ userId }: DailyStreakCardProps) {
                 }`}
               >
                 {day.isActive ? (
-                  <Check size={10} strokeWidth={2.8} />
+                  <Check size={11} strokeWidth={2.8} />
                 ) : day.isToday ? (
-                  <span className="w-1 h-1 rounded-full bg-amber-500" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 ) : (
                   <span className="w-1 h-1 rounded-full bg-current opacity-45" />
                 )}
@@ -271,20 +276,26 @@ export default function DailyStreakCard({ userId }: DailyStreakCardProps) {
           ))}
         </div>
 
-        {/* Right: Reward Pill */}
-        <div
-          className={`flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full border shrink-0 tabular-nums ${
-            streak.todayAwarded
-              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-              : "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
-          }`}
-        >
-          {streak.todayAwarded ? (
-            <Check size={11} strokeWidth={2.6} className="shrink-0" />
-          ) : (
-            <Coins size={11} className="shrink-0" />
-          )}
-          <span>+5</span>
+        {/* Right: Reward Pill + Subtle Desktop Chevron */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className={`flex items-center gap-1 text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full border shrink-0 tabular-nums ${
+              streak.todayAwarded
+                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                : "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+            }`}
+          >
+            {streak.todayAwarded ? (
+              <Check size={11} strokeWidth={2.6} className="shrink-0" />
+            ) : (
+              <Coins size={11} className="shrink-0" />
+            )}
+            <span>+5</span>
+          </div>
+          <ChevronRight
+            size={15}
+            className="hidden sm:block text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all"
+          />
         </div>
       </div>
 
