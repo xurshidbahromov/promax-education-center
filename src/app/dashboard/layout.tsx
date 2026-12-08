@@ -363,7 +363,10 @@ export default function DashboardLayout({
   {/* Unified Responsive Top Bar (mounts NotificationBell & StreakPill only ONCE) */}
   {!isTakeTestPage && (
   <>
-    <div className="absolute top-3.5 sm:top-4 left-3.5 right-3.5 sm:left-4 sm:right-4 lg:left-auto lg:right-6 z-50 flex items-center justify-between gap-2 lg:justify-end pointer-events-none">
+    <div
+      className="absolute top-3.5 sm:top-4 left-3.5 right-3.5 sm:left-4 sm:right-4 lg:left-auto lg:right-6 z-50 flex items-center justify-between gap-2 lg:justify-end pointer-events-none"
+      style={{ top: "calc(0.875rem + var(--tg-top-offset, 0px))" }}
+    >
       {/* Mobile Logo Island */}
       <Link href="/dashboard" className="lg:hidden h-10 sm:h-11 bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 rounded-full flex items-center justify-center gap-2 px-3 sm:px-4 shadow-md shadow-brand-blue/5 pointer-events-auto shrink-0">
         <div className="relative w-5 h-5 flex-shrink-0">
@@ -394,7 +397,14 @@ export default function DashboardLayout({
   )}
 
  {/* Page Content */}
- <main className={`flex-1 overflow-y-auto w-full relative z-0 ${isTakeTestPage ? '' : 'p-4 pt-20 pb-24 lg:p-6 lg:pt-16 lg:pb-6'}`}>
+ <main
+   className={`flex-1 overflow-y-auto w-full relative z-0 ${isTakeTestPage ? '' : 'p-4 pt-20 pb-24 lg:p-6 lg:pt-16 lg:pb-6'}`}
+   style={
+     isTakeTestPage
+       ? { paddingTop: "var(--tg-top-offset, 0px)" }
+       : { paddingTop: "calc(5rem + var(--tg-top-offset, 0px))" }
+   }
+ >
  <div className={`w-full max-w-full mx-auto min-h-full ${isTakeTestPage ? 'pt-safe' : ''}`}>
  {children}
  </div>

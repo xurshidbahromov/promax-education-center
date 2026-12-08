@@ -12,6 +12,7 @@ import NextTopLoader from "nextjs-toploader";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import TelegramViewportManager from "@/components/TelegramViewportManager";
 
 const atkinson = Atkinson_Hyperlegible({
   variable: "--font-atkinson",
@@ -80,6 +81,7 @@ export default function RootLayout({
  className={`${dmSans.variable} ${atkinson.variable} ${inter.variable} ${fredoka.variable} ${nunito.variable} antialiased text-slate-800 dark:text-slate-50 min-h-screen flex flex-col font-sans selection:bg-brand-blue/20 transition-colors duration-300`}
  >
  <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
+ <TelegramViewportManager />
  <NextTopLoader color="#F97316" height={3} showSpinner={false} />
  <ThemeProvider
  attribute="class"

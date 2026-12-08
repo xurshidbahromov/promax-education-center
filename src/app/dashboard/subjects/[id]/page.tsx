@@ -151,7 +151,10 @@ export default function SubjectDetailPage() {
   return (
     <div className="pb-10">
       {/* ── BORDERLESS FULL-BLEED ATMOSPHERIC HERO (Breaks out of card & dissolves into canvas) ── */}
-      <section className="relative -mx-4 -mt-20 lg:-mx-6 lg:-mt-16 overflow-x-clip">
+      <section
+        className="relative -mx-4 -mt-20 lg:-mx-6 lg:-mt-16 overflow-x-clip"
+        style={{ marginTop: "calc(-5rem - var(--tg-top-offset, 0px))" }}
+      >
         {/* Layer 1: Ambient Color Halo bleeding gently behind the page */}
         {subject.cover_image && (
           <div
@@ -222,7 +225,10 @@ export default function SubjectDetailPage() {
         </div>
 
         {/* Layer 3: Foreground Navigation, Editorial Title & Floating Glass Command Dock */}
-        <div className="relative z-10 max-w-4xl mx-auto px-4 lg:px-6 pt-20 sm:pt-22 lg:pt-20 pb-2">
+        <div
+          className="relative z-10 max-w-4xl mx-auto px-4 lg:px-6 pt-20 sm:pt-22 lg:pt-20 pb-2"
+          style={{ paddingTop: "calc(5rem + var(--tg-top-offset, 0px))" }}
+        >
           {/* Top Floating Controls Row */}
           <div className="flex items-center justify-between gap-3 mb-20 sm:mb-28 lg:mb-32">
             <Link

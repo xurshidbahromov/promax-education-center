@@ -51,6 +51,18 @@ export function useTelegramApp(): UseTelegramAppReturn {
 
  tg.ready();
  tg.expand();
+ try {
+   if (typeof tg.disableVerticalSwipes === 'function') {
+     tg.disableVerticalSwipes();
+   }
+   if (
+     ['ios', 'android', 'android_x'].includes((tg.platform || '').toLowerCase()) &&
+     typeof tg.requestFullscreen === 'function' &&
+     !tg.isFullscreen
+   ) {
+     tg.requestFullscreen();
+   }
+ } catch {}
 
  setTgApp(tg);
  setTgUser(tg.initDataUnsafe?.user || null);
