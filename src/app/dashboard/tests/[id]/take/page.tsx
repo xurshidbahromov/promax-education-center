@@ -1763,7 +1763,10 @@ export default function TakeTestPage() {
       ) : (
         <>
           {/* Floating Header Island */}
-          <div className="fixed top-3 left-3.5 right-3.5 md:left-auto md:right-1/2 md:translate-x-1/2 md:w-full md:max-w-4xl z-50 pointer-events-none">
+          <div
+            className="fixed top-3 left-3.5 right-3.5 md:left-auto md:right-1/2 md:translate-x-1/2 md:w-full md:max-w-4xl z-50 pointer-events-none"
+            style={{ top: "calc(0.75rem + var(--tg-top-offset, 0px))" }}
+          >
             <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/70 dark:border-slate-800/80 rounded-[24px] p-2.5 shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] pointer-events-auto flex flex-col gap-2 transition-all">
               <div className="flex items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -2414,7 +2417,10 @@ export default function TakeTestPage() {
  )}
 
  {/* ── MOBILE FLOATING BOTTOM NAVIGATION ── */}
- <div className="md:hidden fixed bottom-4 left-3.5 right-3.5 z-50 pointer-events-none">
+ <div
+   className="md:hidden fixed bottom-4 left-3.5 right-3.5 z-50 pointer-events-none"
+   style={{ bottom: "calc(1rem + max(var(--tg-bottom-offset, 0px), env(safe-area-inset-bottom, 0px)))" }}
+ >
  <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/70 dark:border-slate-800 rounded-full p-1.5 shadow-[0_8px_28px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)] pointer-events-auto flex items-center justify-between gap-2 max-w-sm mx-auto safe-area-pb">
  <button
  type="button"

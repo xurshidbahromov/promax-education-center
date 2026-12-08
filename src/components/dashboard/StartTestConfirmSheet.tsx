@@ -61,13 +61,17 @@ export default function StartTestConfirmSheet({
             if (e.target === e.currentTarget) onClose();
           }}
           className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/55 backdrop-blur-[3px]"
+          style={{ paddingTop: "var(--tg-top-offset, 0px)" }}
         >
           <motion.div
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
             transition={{ type: "tween", duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            style={{ willChange: "transform, opacity" }}
+            style={{
+              willChange: "transform, opacity",
+              paddingBottom: "max(var(--tg-bottom-offset, 0px), env(safe-area-inset-bottom, 0px))",
+            }}
             className="bg-white dark:bg-slate-900 border-t border-x sm:border border-slate-200/80 dark:border-slate-800 rounded-t-[32px] sm:rounded-[32px] max-w-md w-full shadow-2xl relative flex flex-col max-h-[88vh] overflow-hidden text-left text-slate-800 dark:text-white"
           >
             {/* Header (Shop / Streak sheet style) */}

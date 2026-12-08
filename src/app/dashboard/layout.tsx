@@ -282,6 +282,7 @@ export default function DashboardLayout({
               aria-hidden="true"
               className="pointer-events-none fixed top-0 left-0 right-0 h-20 z-30 backdrop-blur-md bg-gradient-to-b from-white/55 via-white/20 to-transparent dark:from-slate-950/65 dark:via-slate-950/25 dark:to-transparent"
               style={{
+                height: "calc(5rem + var(--tg-top-offset, 0px))",
                 maskImage: "linear-gradient(to bottom, black 45%, transparent 100%)",
                 WebkitMaskImage: "linear-gradient(to bottom, black 45%, transparent 100%)",
               }}
@@ -419,11 +420,15 @@ export default function DashboardLayout({
    aria-hidden="true"
    className="lg:hidden pointer-events-none fixed bottom-0 left-0 right-0 h-24 z-40 backdrop-blur-md bg-gradient-to-t from-white/60 via-white/25 to-transparent dark:from-slate-950/70 dark:via-slate-950/30 dark:to-transparent"
    style={{
+     height: "calc(6rem + max(var(--tg-bottom-offset, 0px), env(safe-area-inset-bottom, 0px)))",
      maskImage: "linear-gradient(to top, black 50%, transparent 100%)",
      WebkitMaskImage: "linear-gradient(to top, black 50%, transparent 100%)",
    }}
  />
- <div className="lg:hidden fixed bottom-3 left-3.5 right-3.5 z-50 flex justify-center pointer-events-none">
+ <div
+   className="lg:hidden fixed bottom-3 left-3.5 right-3.5 z-50 flex justify-center pointer-events-none"
+   style={{ bottom: "calc(0.75rem + max(var(--tg-bottom-offset, 0px), env(safe-area-inset-bottom, 0px)))" }}
+ >
  <nav
  aria-label="Asosiy navigatsiya"
  className="bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 px-1.5 py-1.5 rounded-[1.75rem] shadow-[0_10px_28px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.4)] w-full max-w-md pointer-events-auto safe-area-pb"

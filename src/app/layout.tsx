@@ -93,7 +93,7 @@ export default function RootLayout({
  <LanguageProvider>
  <Toaster 
  position="top-center"
- containerStyle={{ top: 16 }}
+ containerStyle={{ top: "calc(16px + var(--tg-top-offset, 0px))" }}
  toastOptions={{
  duration: 4000,
  style: {

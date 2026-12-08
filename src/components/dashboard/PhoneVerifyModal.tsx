@@ -253,6 +253,7 @@ export default function PhoneVerifyModal() {
         exit={{ opacity: 0 }}
         transition={{ duration: 0.18 }}
         className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/55 backdrop-blur-[3px]"
+        style={{ paddingTop: "var(--tg-top-offset, 0px)" }}
       >
         <motion.div
           initial={{ y: 36, opacity: 0 }}
@@ -260,6 +261,7 @@ export default function PhoneVerifyModal() {
           exit={{ y: 36, opacity: 0 }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           className="bg-white dark:bg-slate-900 border-t border-x sm:border border-slate-200/80 dark:border-slate-800 rounded-t-[32px] sm:rounded-[32px] max-w-md w-full shadow-2xl relative flex flex-col overflow-hidden text-left text-slate-800 dark:text-white"
+          style={{ paddingBottom: "max(var(--tg-bottom-offset, 0px), env(safe-area-inset-bottom, 0px))" }}
         >
           {/* Header (Do'kon / Streak sheet style) */}
           <div className="px-6 pt-3.5 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-col gap-2">

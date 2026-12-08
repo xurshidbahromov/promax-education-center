@@ -61,6 +61,8 @@ input[type="number"] {
 :root {
   --background: #fafafa;
   --foreground: #1e293b; /* Refined smooth slate-800 instead of harsh jet black */
+  --tg-top-offset: 0px;
+  --tg-bottom-offset: 0px;
 }
 
 .dark {

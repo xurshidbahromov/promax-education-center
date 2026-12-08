@@ -49,6 +49,7 @@ export default function SidebarBetaWidget({ variant = "card" }: { variant?: "car
         <div
           onClick={(e) => { if (e.target === e.currentTarget) setExpanded(false); }}
           className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/60 backdrop-blur-sm"
+          style={{ paddingTop: "var(--tg-top-offset, 0px)" }}
         >
           <motion.div
             ref={containerRef}
@@ -57,6 +58,7 @@ export default function SidebarBetaWidget({ variant = "card" }: { variant?: "car
             exit={{ opacity: 0, y: 36, scale: 0.98 }}
             transition={{ duration: 0.24, ease: "easeOut" }}
             className="bg-white dark:bg-slate-900 border-t border-x sm:border border-slate-200/80 dark:border-slate-800 rounded-t-[32px] sm:rounded-[32px] max-w-md w-full shadow-2xl relative flex flex-col max-h-[85vh] overflow-hidden text-left text-slate-800 dark:text-white"
+            style={{ paddingBottom: "max(var(--tg-bottom-offset, 0px), env(safe-area-inset-bottom, 0px))" }}
           >
             {/* Sticky Header (Shop style) */}
             <div className="sticky top-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-6 pt-3.5 pb-3 border-b border-slate-100 dark:border-slate-800/80 flex flex-col gap-2">
