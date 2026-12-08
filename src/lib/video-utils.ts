@@ -132,7 +132,7 @@ export function parseVideoUrl(rawInput: string): ParsedVideoSource {
       return {
         provider: "youtube",
         videoId: ytId,
-        embedUrl: `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1`,
+        embedUrl: `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1&playsinline=1&fs=1&enablejsapi=1`,
         originalUrl: `https://www.youtube.com/watch?v=${ytId}`,
         thumbnailUrl: `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
         label: "YouTube Video",

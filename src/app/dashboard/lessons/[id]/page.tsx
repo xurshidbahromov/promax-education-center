@@ -356,18 +356,20 @@ export default function LessonDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_330px] gap-5 items-start">
         {/* LEFT / MAIN COLUMN: Video-First Card + Extra Materials + Next/Prev */}
         <div className="space-y-4 sm:space-y-5 min-w-0">
-          {/* Unified Cinema Video + Lesson Details Card */}
-          <div className="bg-white/92 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/75 dark:border-slate-800 rounded-[24px] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          {/* Unified Cinema Video + Lesson Details Card (no backdrop-filter on parent so fixed landscape fullscreen escapes cleanly) */}
+          <div className="bg-white/95 dark:bg-slate-900/95 border border-slate-200/75 dark:border-slate-800 rounded-[24px] shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             {/* Primary Video Player (Top, Edge-to-Edge inside card) */}
             {primaryVideo ? (
               <div className="relative">
-                <SmartLessonVideoPlayer
-                  url={primaryVideo.url}
-                  title={lesson.title}
-                  completionThreshold={0.85}
-                  onProgress={setWatchProgress}
-                  onComplete={handleAutoComplete}
-                />
+                <div className="rounded-t-[23px] [&>*:not(.fixed)]:rounded-t-[23px] [&>*:not(.fixed)]:overflow-hidden">
+                  <SmartLessonVideoPlayer
+                    url={primaryVideo.url}
+                    title={lesson.title}
+                    completionThreshold={0.85}
+                    onProgress={setWatchProgress}
+                    onComplete={handleAutoComplete}
+                  />
+                </div>
                 {/* Crisp 3px Watch Progress Strip */}
                 <div className="h-[3px] w-full bg-slate-100 dark:bg-slate-800">
                   <div
