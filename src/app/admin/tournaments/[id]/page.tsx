@@ -24,6 +24,7 @@ import {
   Bell
 } from "lucide-react";
 import MathRenderer from "@/components/MathRenderer";
+import ExamPdfExportButton from "@/components/admin/ExamPdfExportButton";
 import {
   AdminTournament,
   TournamentQuestion,
@@ -208,7 +209,27 @@ export default function TournamentDetailPage({ params }: PageProps) {
         </div>
 
         {/* Top Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <ExamPdfExportButton
+            document={{
+              title: tournament.title,
+              examTypeLabel: "Milliy Imtihon",
+              subject: tournament.subject,
+              description: tournament.description,
+              durationMinutes: tournament.durationMinutes,
+              startDate: tournament.startDate,
+              questions: questionsList.map((q) => ({
+                question_text: q.question_text,
+                question_type: q.question_type || "multiple_choice",
+                options: q.options,
+                correct_answer: q.correct_answer,
+                explanation: q.explanation,
+                points: q.points,
+                image_url: q.image_url,
+              })),
+            }}
+          />
+
           <button
             onClick={handleToggleStatus}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95 cursor-pointer ${

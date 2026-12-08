@@ -31,12 +31,14 @@ import {
   AdminTournamentComment,
   getCachedAdminTournaments,
   getAdminTournaments,
+  getTournamentById,
   saveAdminTournament,
   deleteAdminTournament,
   duplicateAdminTournament,
   getAdminTournamentComments,
   deleteAdminTournamentComment
 } from "@/lib/admin-queries";
+import ExamPdfExportButton from "@/components/admin/ExamPdfExportButton";
 
 export default function AdminTournamentsPage() {
   const { t } = useLanguage();
@@ -413,6 +415,34 @@ export default function AdminTournamentsPage() {
                     </button>
 
                     <div className="flex items-center gap-1.5">
+                      <ExamPdfExportButton
+                        variant="icon"
+                        loadDocument={async () => {
+                          const full =
+                            tournament.questions && tournament.questions.length > 0
+                              ? tournament
+                              : await getTournamentById(tournament.id);
+                          if (!full) return null;
+                          return {
+                            title: full.title,
+                            examTypeLabel: "Milliy Imtihon",
+                            subject: full.subject,
+                            description: full.description,
+                            durationMinutes: full.durationMinutes,
+                            startDate: full.startDate,
+                            questions: (full.questions || []).map((q) => ({
+                              question_text: q.question_text,
+                              question_type: q.question_type || "multiple_choice",
+                              options: q.options,
+                              correct_answer: q.correct_answer,
+                              explanation: q.explanation,
+                              points: q.points,
+                              image_url: q.image_url,
+                            })),
+                          };
+                        }}
+                      />
+
                       <Link
                         href={`/admin/tournaments/${tournament.id}`}
                         className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"

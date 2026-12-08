@@ -28,12 +28,14 @@ import {
   InternationalComment,
   getCachedInternationalTournaments,
   getInternationalTournaments,
+  getInternationalTournamentById,
   saveInternationalTournament,
   deleteInternationalTournament,
   duplicateInternationalTournament,
   getAdminInternationalComments,
   deleteAdminInternationalComment
 } from "@/lib/international-tournaments";
+import ExamPdfExportButton from "@/components/admin/ExamPdfExportButton";
 
 export default function AdminInternationalTournamentsPage() {
   const { t } = useLanguage();
@@ -404,6 +406,36 @@ export default function AdminInternationalTournamentsPage() {
                     </button>
 
                     <div className="flex items-center gap-1.5">
+                      <ExamPdfExportButton
+                        variant="icon"
+                        loadDocument={async () => {
+                          const full =
+                            tournament.questions && tournament.questions.length > 0
+                              ? tournament
+                              : await getInternationalTournamentById(tournament.id);
+                          if (!full) return null;
+                          return {
+                            title: full.title,
+                            examTypeLabel: "Xalqaro Imtihon",
+                            subject: full.categoryLabel || full.subject,
+                            description: full.description,
+                            durationMinutes: full.durationMinutes,
+                            scoringScale: full.scoringScale || null,
+                            startDate: full.startDate,
+                            questions: (full.questions || []).map((q) => ({
+                              question_text: q.question_text,
+                              question_type: q.question_type,
+                              options: q.options || null,
+                              correct_answer: q.correct_answer,
+                              accepted_answers: q.accepted_answers,
+                              explanation: q.explanation,
+                              points: q.points,
+                              image_url: q.image_url,
+                            })),
+                          };
+                        }}
+                      />
+
                       <Link
                         href={`/admin/international/${tournament.id}`}
                         className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"

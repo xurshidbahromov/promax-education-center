@@ -24,6 +24,7 @@ import {
 import { toggleTestPublish, assignTestToGroup, removeTestFromGroup, type Question } from "@/lib/tests";
 import { useTestDetail, useTestResults, useTestGroups, useGroups, useSubjects } from "@/hooks/useAdminData";
 import MathRenderer from "@/components/MathRenderer";
+import ExamPdfExportButton from "@/components/admin/ExamPdfExportButton";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -149,7 +150,28 @@ export default function TestDetailPage({ params }: PageProps) {
           {test.description && <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">{test.description}</p>}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <ExamPdfExportButton
+            document={{
+              title: test.title,
+              examTypeLabel: "Online Test",
+              subject: SUBJECT_LABELS[test.subject] || test.subject,
+              description: test.description,
+              durationMinutes: test.duration_minutes,
+              passingScore: test.passing_score ?? 60,
+              startDate: test.created_at,
+              questions: test.questions.map((q) => ({
+                question_text: q.question_text,
+                question_type: q.question_type,
+                options: q.options,
+                correct_answer: q.correct_answer,
+                explanation: q.explanation,
+                points: q.points,
+                image_url: q.image_url,
+              })),
+            }}
+          />
+
           <button
             onClick={handleTogglePublish}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all active:scale-95 cursor-pointer ${

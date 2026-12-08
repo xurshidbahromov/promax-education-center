@@ -22,8 +22,9 @@ import {
   Sparkles,
   Award
 } from 'lucide-react';
-import { deleteTest, duplicateTest, toggleTestPublish, type Test } from '@/lib/tests';
+import { deleteTest, duplicateTest, toggleTestPublish, getTestWithQuestions, type Test } from '@/lib/tests';
 import { useTests } from '@/hooks/useAdminData';
+import ExamPdfExportButton from '@/components/admin/ExamPdfExportButton';
 import toast from 'react-hot-toast';
 
 const SUBJECT_CONFIG: Record<string, { label: string; color: string }> = {
@@ -515,6 +516,32 @@ function TestCard({
         </button>
 
         <div className="flex items-center gap-1">
+          <ExamPdfExportButton
+            variant="icon"
+            loadDocument={async () => {
+              const full = await getTestWithQuestions(test.id);
+              if (!full) return null;
+              return {
+                title: full.title,
+                examTypeLabel: "Online Test",
+                subject: SUBJECT_CONFIG[full.subject]?.label || full.subject,
+                description: full.description,
+                durationMinutes: full.duration_minutes,
+                passingScore: full.passing_score ?? 60,
+                startDate: full.created_at,
+                questions: (full.questions || []).map((q) => ({
+                  question_text: q.question_text,
+                  question_type: q.question_type,
+                  options: q.options,
+                  correct_answer: q.correct_answer,
+                  explanation: q.explanation,
+                  points: q.points,
+                  image_url: q.image_url,
+                })),
+              };
+            }}
+          />
+
           <Link
             href={`/admin/tests/${test.id}`}
             className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
