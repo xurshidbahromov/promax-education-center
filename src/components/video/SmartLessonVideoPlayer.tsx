@@ -1,14 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertCircle,
-  ExternalLink,
-  Maximize2,
-  Minimize2,
-  Play,
-  VideoOff,
-} from "lucide-react";
+import { AlertCircle, ExternalLink, Play, VideoOff } from "lucide-react";
 import { parseVideoUrl } from "@/lib/video-utils";
 import { soundFx } from "@/lib/sound-effects";
 
@@ -94,7 +87,6 @@ export default function SmartLessonVideoPlayer({
 }: SmartLessonVideoPlayerProps) {
   const source = useMemo(() => parseVideoUrl(url), [url]);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
   const vimeoIframeRef = useRef<HTMLIFrameElement | null>(null);
   const ytPlayerRef = useRef<YouTubePlayerInstance | null>(null);
@@ -104,14 +96,11 @@ export default function SmartLessonVideoPlayer({
 
   const [ytErrorUrl, setYtErrorUrl] = useState<string | null>(null);
   const [directErrorUrl, setDirectErrorUrl] = useState<string | null>(null);
-  const [isLandscapeFs, setIsLandscapeFs] = useState(false);
-  const [isPortraitViewport, setIsPortraitViewport] = useState(false);
 
   const ytError = ytErrorUrl === url;
   const directError = directErrorUrl === url;
 
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "";
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
 
   useEffect(() => {
     onProgressRef.current = onProgress;
@@ -122,7 +111,7 @@ export default function SmartLessonVideoPlayer({
     completedFiredRef.current = false;
   }, [url]);
 
-  // Unlock Telegram orientation while video player is mounted so native rotation works
+  // Unlock Telegram orientation & auto-lock landscape when the player's own fullscreen button is tapped
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tg = (window as ExtendedWindow).Telegram?.WebApp;
@@ -131,121 +120,47 @@ export default function SmartLessonVideoPlayer({
     } catch {
       // Ignore on unsupported Telegram versions
     }
-  }, []);
 
-  // Track viewport orientation & native fullscreen changes
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const updateOrientation = () => {
-      setIsPortraitViewport(window.innerHeight > window.innerWidth);
-    };
-    updateOrientation();
-    window.addEventListener("resize", updateOrientation);
-    window.addEventListener("orientationchange", updateOrientation);
+    const handleFullscreenChange = () => {
+      const doc = document as Document & {
+        webkitFullscreenElement?: Element | null;
+      };
+      const isFs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (mode: string) => Promise<void>;
+        unlock?: () => void;
+      };
 
-    const onFsChange = () => {
-      if (!document.fullscreenElement) {
+      if (isFs) {
         try {
-          const orientation = screen.orientation as ScreenOrientation & {
-            unlock?: () => void;
-          };
+          tg?.unlockOrientation?.();
+          orientation?.lock?.("landscape")?.catch(() => {});
+        } catch {
+          // Ignore where OS restricts orientation lock
+        }
+      } else {
+        try {
           orientation?.unlock?.();
         } catch {
           // Ignore
         }
       }
     };
-    document.addEventListener("fullscreenchange", onFsChange);
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener(
+      "webkitfullscreenchange",
+      handleFullscreenChange as EventListener
+    );
 
     return () => {
-      window.removeEventListener("resize", updateOrientation);
-      window.removeEventListener("orientationchange", updateOrientation);
-      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener(
+        "webkitfullscreenchange",
+        handleFullscreenChange as EventListener
+      );
     };
   }, []);
-
-  // Lock background scroll & support Escape key during CSS landscape fullscreen
-  useEffect(() => {
-    if (!isLandscapeFs) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsLandscapeFs(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isLandscapeFs]);
-
-  const toggleLandscapeFullscreen = useCallback(async () => {
-    soundFx.playTap();
-
-    // If currently in CSS landscape fullscreen, exit cleanly
-    if (isLandscapeFs) {
-      setIsLandscapeFs(false);
-      return;
-    }
-
-    // If currently in native fullscreen, exit cleanly
-    if (typeof document !== "undefined" && document.fullscreenElement) {
-      try {
-        await document.exitFullscreen();
-      } catch {
-        // Ignore
-      }
-      return;
-    }
-
-    // Try native Fullscreen + landscape orientation lock first (Android / Desktop)
-    const el = stageRef.current as
-      | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> })
-      | null;
-    const isPortraitNow =
-      typeof window !== "undefined" && window.innerHeight > window.innerWidth;
-
-    if (el && typeof el.requestFullscreen === "function" && !isPortraitNow) {
-      try {
-        await el.requestFullscreen();
-        const orientation = screen.orientation as ScreenOrientation & {
-          lock?: (mode: string) => Promise<void>;
-        };
-        if (orientation && typeof orientation.lock === "function") {
-          await orientation.lock("landscape").catch(() => {});
-        }
-        return;
-      } catch {
-        // Fall through to CSS Landscape Fullscreen
-      }
-    }
-
-    // On mobile portrait (especially iOS / Telegram WKWebView where native landscape lock is blocked),
-    // try native + orientation lock; if orientation lock fails, use True 90deg CSS X-axis Landscape mode!
-    if (el && typeof el.requestFullscreen === "function" && isPortraitNow) {
-      try {
-        const orientation = screen.orientation as ScreenOrientation & {
-          lock?: (mode: string) => Promise<void>;
-        };
-        if (orientation && typeof orientation.lock === "function") {
-          await el.requestFullscreen();
-          await orientation.lock("landscape");
-          return;
-        }
-      } catch {
-        if (document.fullscreenElement) {
-          await document.exitFullscreen().catch(() => {});
-        }
-      }
-    }
-
-    // Guaranteed X-axis horizontal widescreen on iPhone, Telegram Mini App & all mobile browsers
-    setIsLandscapeFs(true);
-  }, [isLandscapeFs]);
 
   const triggerComplete = useCallback(() => {
     if (completedFiredRef.current) return;
@@ -486,107 +401,51 @@ export default function SmartLessonVideoPlayer({
         : source.embedUrl
       : source.embedUrl;
 
-  const shouldRotate90 = isLandscapeFs && isPortraitViewport;
-
   return (
-    <div
-      className={
-        isLandscapeFs
-          ? "fixed inset-0 z-[999999] bg-black flex items-center justify-center"
-          : "relative w-full"
-      }
-    >
-      <div
-        ref={stageRef}
-        className={
-          isLandscapeFs
-            ? "relative bg-black flex items-center justify-center overflow-hidden"
-            : "aspect-video w-full bg-slate-950 relative overflow-hidden"
-        }
-        style={
-          shouldRotate90
-            ? {
-                width: "100dvh",
-                height: "100dvw",
-                transform: "rotate(90deg)",
-                transformOrigin: "center center",
-                flexShrink: 0,
+    <div className="aspect-video w-full bg-slate-950 relative overflow-hidden">
+      {source.provider === "direct" ? (
+        <video
+          src={source.embedUrl}
+          controls
+          playsInline
+          preload="metadata"
+          controlsList="nodownload"
+          onError={() => setDirectErrorUrl(url)}
+          onTimeUpdate={(e) => {
+            const el = e.currentTarget;
+            if (el.duration > 0) {
+              const ratio = Math.min(1, el.currentTime / el.duration);
+              onProgressRef.current?.(Math.round(ratio * 100));
+              if (ratio >= completionThreshold) {
+                triggerComplete();
               }
-            : isLandscapeFs
-            ? { width: "100dvw", height: "100dvh" }
-            : undefined
-        }
-      >
-        {source.provider === "direct" ? (
-          <video
-            src={source.embedUrl}
-            controls
-            playsInline
-            preload="metadata"
-            controlsList="nodownload"
-            onError={() => setDirectErrorUrl(url)}
-            onTimeUpdate={(e) => {
-              const el = e.currentTarget;
-              if (el.duration > 0) {
-                const ratio = Math.min(1, el.currentTime / el.duration);
-                onProgressRef.current?.(Math.round(ratio * 100));
-                if (ratio >= completionThreshold) {
-                  triggerComplete();
-                }
-              }
-            }}
-            onEnded={() => triggerComplete()}
-            className="w-full h-full object-contain bg-black"
-          />
-        ) : source.provider === "youtube" ? (
-          <iframe
-            key={source.videoId}
-            ref={ytIframeRef}
-            src={ytSrc}
-            title={title}
-            className="w-full h-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-          />
-        ) : (
-          <iframe
-            ref={source.provider === "vimeo" ? vimeoIframeRef : undefined}
-            src={source.embedUrl}
-            title={title}
-            className="w-full h-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-          />
-        )}
-
-        {/* Landscape Fullscreen Toggle Pill (rotates along with the player on iOS/Telegram!) */}
-        <button
-          type="button"
-          data-no-sound="true"
-          onClick={toggleLandscapeFullscreen}
-          title={isLandscapeFs ? "Kichraytirish" : "Gorizontal to'liq ekran"}
-          aria-label={isLandscapeFs ? "Kichraytirish" : "Gorizontal to'liq ekran"}
-          className={`absolute z-20 inline-flex items-center gap-1.5 rounded-full backdrop-blur-md border transition-all active:scale-95 cursor-pointer ${
-            isLandscapeFs
-              ? "top-3.5 left-4 px-3.5 py-2 bg-black/65 hover:bg-black/85 border-white/20 text-white text-xs font-semibold shadow-lg"
-              : "top-2.5 right-2.5 px-2.5 py-1.5 bg-black/55 hover:bg-black/80 border-white/15 text-white/95 text-[11px] font-semibold"
-          }`}
-        >
-          {isLandscapeFs ? (
-            <>
-              <Minimize2 size={14} />
-              <span>Chiqish</span>
-            </>
-          ) : (
-            <>
-              <Maximize2 size={13} />
-              <span className="hidden xs:inline">Gorizontal</span>
-            </>
-          )}
-        </button>
-      </div>
+            }
+          }}
+          onEnded={() => triggerComplete()}
+          className="w-full h-full object-contain bg-black"
+        />
+      ) : source.provider === "youtube" ? (
+        <iframe
+          key={source.videoId}
+          ref={ytIframeRef}
+          src={ytSrc}
+          title={title}
+          className="w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+        />
+      ) : (
+        <iframe
+          ref={source.provider === "vimeo" ? vimeoIframeRef : undefined}
+          src={source.embedUrl}
+          title={title}
+          className="w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+        />
+      )}
     </div>
   );
 }
