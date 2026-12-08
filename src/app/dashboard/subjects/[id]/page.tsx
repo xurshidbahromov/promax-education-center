@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { soundFx } from "@/lib/sound-effects";
 import LessonsComingSoonEmblem from "@/components/ui/LessonsComingSoonEmblem";
 import PromaxEmptyState from "@/components/ui/PromaxEmptyState";
@@ -58,7 +59,7 @@ export default function SubjectDetailPage() {
   });
 
   const subject = data?.subject || null;
-  const lessons = data?.lessons || [];
+  const lessons = useMemo(() => data?.lessons ?? [], [data?.lessons]);
 
   const completedSet = useMemo(() => new Set(completedIds), [completedIds]);
   const progress = useMemo(
@@ -101,16 +102,18 @@ export default function SubjectDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-5 pb-10 max-w-4xl mx-auto pt-1 sm:pt-2 animate-pulse">
-        <div className="h-9 bg-white/70 dark:bg-slate-800/70 rounded-full w-44" />
-        <div className="h-64 bg-white/80 dark:bg-slate-900/80 rounded-[28px] w-full" />
-        <div className="space-y-3">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-20 bg-white/80 dark:bg-slate-900/80 rounded-2xl w-full"
-            />
-          ))}
+      <div className="pb-10 animate-pulse">
+        <div className="relative -mx-4 -mt-20 lg:-mx-6 lg:-mt-16 h-[310px] sm:h-[360px] bg-slate-200/60 dark:bg-slate-800/50" />
+        <div className="max-w-4xl mx-auto -mt-12 relative z-10 space-y-5">
+          <div className="h-24 bg-white/85 dark:bg-slate-900/85 rounded-[24px] w-full" />
+          <div className="space-y-2.5 pt-2">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-20 bg-white/80 dark:bg-slate-900/80 rounded-2xl w-full"
+              />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -140,97 +143,206 @@ export default function SubjectDetailPage() {
     );
   }
 
-  return (
-    <div className="space-y-5 sm:space-y-6 pb-10 max-w-4xl mx-auto pt-1 sm:pt-2">
-      {/* Back Pill */}
-      <Link
-        href="/dashboard/lessons"
-        data-no-sound="true"
-        onClick={() => soundFx.playNavigate()}
-        className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors w-fit group active:scale-[0.98]"
-      >
-        <span className="w-8 h-8 rounded-full bg-white/92 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 flex items-center justify-center shrink-0">
-          <ArrowLeft size={15} className="group-hover:-translate-x-0.5 transition-transform" />
-        </span>
-        <span>Fanlar ro&apos;yxatiga qaytish</span>
-      </Link>
+  const ringRadius = 18;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset =
+    ringCircumference - (progress.percentage / 100) * ringCircumference;
 
-      {/* Subject Hero Card */}
-      <div className="bg-white/92 dark:bg-slate-900/90 border border-slate-200/75 dark:border-slate-800 rounded-[24px] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="w-full h-40 sm:h-52 relative bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center text-white">
+  return (
+    <div className="pb-10">
+      {/* ── BORDERLESS FULL-BLEED ATMOSPHERIC HERO (Breaks out of card & dissolves into canvas) ── */}
+      <section className="relative -mx-4 -mt-20 lg:-mx-6 lg:-mt-16 overflow-x-clip">
+        {/* Layer 1: Ambient Color Halo bleeding gently behind the page */}
+        {subject.cover_image && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[440px] sm:h-[490px] overflow-hidden"
+            style={{
+              maskImage:
+                "radial-gradient(ellipse 90% 70% at 50% 18%, black 0%, transparent 100%)",
+              WebkitMaskImage:
+                "radial-gradient(ellipse 90% 70% at 50% 18%, black 0%, transparent 100%)",
+            }}
+          >
+            <Image
+              src={subject.cover_image}
+              alt=""
+              fill
+              priority
+              className="object-cover scale-125 blur-3xl opacity-35 dark:opacity-25 saturate-125"
+            />
+          </div>
+        )}
+
+        {/* Layer 2: Seamless Alpha-Masked Cover Backdrop (zero hard edges, melts into page) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[310px] sm:h-[370px] lg:h-[410px] overflow-hidden"
+          style={{
+            maskImage:
+              "linear-gradient(to bottom, black 0%, black 38%, rgba(0,0,0,0.58) 68%, transparent 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to bottom, black 0%, black 38%, rgba(0,0,0,0.58) 68%, transparent 100%)",
+          }}
+        >
           {subject.cover_image ? (
-            <>
+            <motion.div
+              initial={{ scale: 1.05, opacity: 0.85 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+              className="relative w-full h-full"
+            >
               <Image
                 src={subject.cover_image}
                 alt={subject.title}
                 fill
-                className="object-cover"
+                priority
+                className="object-cover object-center"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-slate-950/15 to-transparent" />
-            </>
+              {/* Subtle top vignette for crisp navbar & back pill legibility */}
+              <div className="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/10 to-transparent" />
+            </motion.div>
           ) : (
-            <BookOpen size={56} className="opacity-80" />
+            <div className="relative w-full h-full bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700 dark:from-slate-900 dark:via-slate-800 dark:to-slate-950">
+              <div
+                className="absolute inset-0 opacity-20"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(rgba(255,255,255,0.45) 1px, transparent 1px)",
+                  backgroundSize: "20px 20px",
+                }}
+              />
+              <BookOpen
+                size={140}
+                strokeWidth={1}
+                className="absolute right-8 sm:right-16 top-20 text-white/10"
+              />
+            </div>
           )}
         </div>
 
-        <div className="p-5 sm:p-7 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1.5 min-w-0">
-              <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                O&apos;quv kursi
+        {/* Layer 3: Foreground Navigation, Editorial Title & Floating Glass Command Dock */}
+        <div className="relative z-10 max-w-4xl mx-auto px-4 lg:px-6 pt-20 sm:pt-22 lg:pt-20 pb-2">
+          {/* Top Floating Controls Row */}
+          <div className="flex items-center justify-between gap-3 mb-20 sm:mb-28 lg:mb-32">
+            <Link
+              href="/dashboard/lessons"
+              data-no-sound="true"
+              onClick={() => soundFx.playNavigate()}
+              className="inline-flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full bg-white/75 dark:bg-slate-950/60 backdrop-blur-xl border border-white/70 dark:border-white/15 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white shadow-[0_4px_16px_rgba(15,23,42,0.08)] hover:bg-white/95 dark:hover:bg-slate-900/85 transition-all group active:scale-[0.98]"
+            >
+              <span className="w-7 h-7 rounded-full bg-slate-900/8 dark:bg-white/12 flex items-center justify-center shrink-0">
+                <ArrowLeft
+                  size={14}
+                  className="group-hover:-translate-x-0.5 transition-transform"
+                />
               </span>
-              <h1 className="text-2xl sm:text-3xl font-sans font-semibold text-slate-900 dark:text-white leading-tight tracking-tight">
-                {subject.title}
-              </h1>
-              {subject.description && (
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed max-w-2xl">
-                  {subject.description}
-                </p>
-              )}
-            </div>
+              <span>Fanlar</span>
+            </Link>
 
-            {nextIncompleteLesson && (
-              <Link
-                href={`/dashboard/lessons/${nextIncompleteLesson.id}`}
-                data-no-sound="true"
-                onClick={() => soundFx.playNavigate()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-semibold text-xs sm:text-sm transition-all shrink-0 active:scale-[0.98]"
-              >
-                <Play size={14} className="fill-current" />
-                <span>
-                  {progress.completedCount > 0 &&
-                  progress.completedCount < progress.totalCount
-                    ? "Davom ettirish"
-                    : "Darsni boshlash"}
-                </span>
-              </Link>
+            {lessons.length > 0 && (
+              <span className="px-3.5 py-1.5 rounded-full bg-white/75 dark:bg-slate-950/60 backdrop-blur-xl border border-white/70 dark:border-white/15 text-xs font-semibold text-slate-900 dark:text-white tabular-nums shadow-[0_4px_16px_rgba(15,23,42,0.08)]">
+                {lessons.length} ta dars
+              </span>
             )}
           </div>
 
-          {/* Course Progress Bar */}
-          {lessons.length > 0 && (
-            <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
-                <span className="text-slate-500 dark:text-slate-400">
-                  O&apos;zlashtirish ko&apos;rsatkichi
+          {/* Floating Glass Hero Title + Progress + Action Dock */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="bg-white/80 dark:bg-slate-900/78 backdrop-blur-2xl backdrop-saturate-150 border border-white/80 dark:border-slate-800/80 rounded-[28px] p-5 sm:p-7 shadow-[0_14px_40px_rgba(15,23,42,0.07)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.4)] space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <span className="inline-block text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+                  O&apos;quv kursi
                 </span>
-                <span className="text-slate-900 dark:text-white">
-                  {progress.completedCount} / {progress.totalCount} dars ({progress.percentage}%)
-                </span>
+                <h1 className="text-2xl sm:text-3xl font-sans font-semibold text-slate-900 dark:text-white leading-tight tracking-tight">
+                  {subject.title}
+                </h1>
+                {subject.description && (
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed max-w-2xl">
+                    {subject.description}
+                  </p>
+                )}
               </div>
-              <div className="w-full h-1.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-slate-900 dark:bg-white rounded-full transition-all duration-500"
-                  style={{ width: `${progress.percentage}%` }}
-                />
-              </div>
+
+              {nextIncompleteLesson && (
+                <Link
+                  href={`/dashboard/lessons/${nextIncompleteLesson.id}`}
+                  data-no-sound="true"
+                  onClick={() => soundFx.playNavigate()}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-semibold text-xs sm:text-sm transition-all shrink-0 active:scale-[0.98]"
+                >
+                  <Play size={14} className="fill-current" />
+                  <span>
+                    {progress.completedCount > 0 &&
+                    progress.completedCount < progress.totalCount
+                      ? "Davom ettirish"
+                      : progress.percentage === 100
+                      ? "Qayta ko'rish"
+                      : "Darsni boshlash"}
+                  </span>
+                </Link>
+              )}
             </div>
-          )}
+
+            {/* Integrated Circular Progress Ring + Linear Track */}
+            {lessons.length > 0 && (
+              <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/80 flex items-center gap-4">
+                <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
+                  <svg className="w-11 h-11 -rotate-90" viewBox="0 0 44 44">
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r={ringRadius}
+                      fill="none"
+                      strokeWidth="3"
+                      className="stroke-slate-200/80 dark:stroke-slate-800"
+                    />
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r={ringRadius}
+                      fill="none"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringOffset}
+                      className="stroke-slate-900 dark:stroke-white transition-all duration-500"
+                    />
+                  </svg>
+                  <span className="absolute text-[10px] font-bold text-slate-900 dark:text-white tabular-nums">
+                    {progress.percentage}%
+                  </span>
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
+                    <span className="text-slate-500 dark:text-slate-400">
+                      O&apos;zlashtirish ko&apos;rsatkichi
+                    </span>
+                    <span className="text-slate-900 dark:text-white">
+                      {progress.completedCount} / {progress.totalCount} dars
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-200/75 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-slate-900 dark:bg-white rounded-full transition-all duration-500"
+                      style={{ width: `${progress.percentage}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </motion.div>
         </div>
-      </div>
+      </section>
 
       {/* Lessons Section */}
-      <div className="space-y-3.5">
+      <div className="max-w-4xl mx-auto mt-6 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <ListVideo className="text-slate-500 dark:text-slate-400 shrink-0" size={18} />
