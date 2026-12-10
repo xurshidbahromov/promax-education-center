@@ -367,11 +367,12 @@ export default function DashboardLayout({
   {!isTakeTestPage && (
   <>
     <div
-      className="absolute top-3.5 sm:top-4 left-3.5 right-3.5 sm:left-4 sm:right-4 lg:left-auto lg:right-6 z-50 flex items-center justify-between gap-2 lg:justify-end pointer-events-none"
-      style={{ top: "calc(0.875rem + var(--tg-top-offset, 0px))" }}
+      className="absolute top-5 sm:top-5 left-3.5 right-3.5 sm:left-4 sm:right-4 lg:left-auto lg:right-6 z-50 flex items-center justify-between gap-2 lg:justify-end pointer-events-none"
+      style={{ top: "calc(1.25rem + var(--tg-top-offset, 0px))" }}
     >
       {/* Mobile Logo Island */}
-      <Link href="/dashboard" className="lg:hidden h-10 sm:h-11 bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 rounded-full flex items-center justify-center gap-2 px-3 sm:px-4 shadow-md shadow-brand-blue/5 pointer-events-auto shrink-0">
+      <Link href="/dashboard" className="relative overflow-visible lg:hidden h-10 sm:h-11 bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 rounded-full flex items-center justify-center gap-2 px-3 sm:px-4 shadow-md shadow-brand-blue/5 pointer-events-auto shrink-0">
+        <NavSnowCap variant="logo-island" />
         <div className="relative w-5 h-5 flex-shrink-0">
           <Image src="/favicon.ico" alt="Logo" fill className="object-contain" />
         </div>
@@ -386,7 +387,8 @@ export default function DashboardLayout({
       </Link>
 
       {/* Unified Status Island (Streak, Test Rejimi, Sound & Notifications) */}
-      <div className="h-10 sm:h-11 lg:h-auto bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 rounded-full flex items-center justify-center gap-1 sm:gap-1.5 lg:gap-2.5 px-2 sm:px-3 lg:px-4 lg:py-2 shadow-md lg:shadow-lg shadow-brand-blue/5 pointer-events-auto transition-all duration-300 shrink-0">
+      <div className="relative overflow-visible h-10 sm:h-11 lg:h-auto bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 rounded-full flex items-center justify-center gap-1 sm:gap-1.5 lg:gap-2.5 px-2 sm:px-3 lg:px-4 lg:py-2 shadow-md lg:shadow-lg shadow-brand-blue/5 pointer-events-auto transition-all duration-300 shrink-0">
+        <NavSnowCap variant="status-island" />
         <StreakPill />
         <div className="hidden lg:block w-px h-5 bg-slate-200 dark:bg-slate-800" />
         <SidebarBetaWidget variant="pill" />
