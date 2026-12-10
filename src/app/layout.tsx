@@ -13,6 +13,7 @@ import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import TelegramViewportManager from "@/components/TelegramViewportManager";
+import WinterSnowfall from "@/components/ui/WinterSnowfall";
 
 const atkinson = Atkinson_Hyperlegible({
   variable: "--font-atkinson",
@@ -89,6 +90,7 @@ export default function RootLayout({
  enableSystem
  disableTransitionOnChange
  >
+ <WinterSnowfall />
  <QueryProvider>
  <LanguageProvider>
  <Toaster 
