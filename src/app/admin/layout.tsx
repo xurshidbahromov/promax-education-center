@@ -33,6 +33,7 @@ import SidebarBetaWidget from "@/components/ui/SidebarBetaWidget";
 import AdminReveal from "@/components/ui/AdminReveal";
 import SoundToggle from "@/components/ui/SoundToggle";
 import NavSnowCap from "@/components/ui/NavSnowCap";
+import LogoSantaHat from "@/components/ui/LogoSantaHat";
 import { soundFx } from "@/lib/sound-effects";
 
 export default function AdminLayout({
@@ -240,6 +241,7 @@ export default function AdminLayout({
           <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/70 bg-slate-900/50">
             <Link href="/admin" className="flex items-center gap-3 group">
               <div className="w-10 h-10 relative flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <LogoSantaHat size="md" />
                 <Image
                   src="/Logo_without_sentence.png"
                   alt="Promax Logo"

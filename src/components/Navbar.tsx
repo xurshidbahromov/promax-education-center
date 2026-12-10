@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
+import LogoSantaHat from "@/components/ui/LogoSantaHat";
 import { useLanguage } from "@/context/LanguageContext";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useRef } from "react";
@@ -98,6 +99,7 @@ const Navbar = () => {
                 className="bg-white/85 dark:bg-slate-900/85 backdrop-blur-2xl border border-slate-200/75 dark:border-slate-800/80 shadow-sm rounded-full h-11 sm:h-12 px-3.5 sm:px-4 flex items-center gap-2.5 group transition-all duration-200"
               >
                 <div className="relative w-7 h-7 flex-shrink-0 group-hover:scale-105 transition-transform duration-200">
+                  <LogoSantaHat size="sm" />
                   <Image
                     src="/favicon.ico"
                     alt="Promax Education Center Logo"

@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Snowflake } from "lucide-react";
+import LogoSantaHat from "@/components/ui/LogoSantaHat";
 
 const INK_PATH = "M 10 35 Q 45 11, 80 35 T 150 35 T 220 35 Q 232 25, 240 35";
 
@@ -166,6 +167,7 @@ export default function DashboardReveal({ isLoading = false }: { isLoading?: boo
               transition={{ duration: 0.6, delay: 0.1 }}
               className="relative w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center drop-shadow-[0_8px_22px_rgba(56,189,248,0.28)]"
             >
+              <LogoSantaHat size="lg" />
               <Image
                 src="/Logo_without_sentence.png"
                 alt="Promax Education"

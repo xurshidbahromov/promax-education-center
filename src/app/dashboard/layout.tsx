@@ -28,6 +28,7 @@ import DashboardReveal from "@/components/ui/DashboardReveal";
 import StreakPill from "@/components/dashboard/StreakPill";
 import SoundToggle from "@/components/ui/SoundToggle";
 import NavSnowCap from "@/components/ui/NavSnowCap";
+import LogoSantaHat from "@/components/ui/LogoSantaHat";
 import PhoneVerifyModal from "@/components/dashboard/PhoneVerifyModal";
 import { checkAndUpdateDailyStreak } from "@/lib/streak";
 import { soundFx } from "@/lib/sound-effects";
@@ -300,6 +301,7 @@ export default function DashboardLayout({
  <div className="h-20 flex items-center px-6 border-b border-slate-200/60 dark:border-slate-800/60">
  <Link href="/" className="flex items-center gap-3">
  <div className="relative w-10 h-10 flex-shrink-0">
+ <LogoSantaHat size="md" />
  <Image
  src="/favicon.ico"
  alt="Promax Logo"
@@ -374,6 +376,7 @@ export default function DashboardLayout({
       <Link href="/dashboard" className="relative overflow-visible lg:hidden h-10 sm:h-11 bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 rounded-full flex items-center justify-center gap-2 px-3 sm:px-4 shadow-md shadow-brand-blue/5 pointer-events-auto shrink-0">
         <NavSnowCap variant="logo-island" />
         <div className="relative w-5 h-5 flex-shrink-0">
+          <LogoSantaHat size="xs" />
           <Image src="/favicon.ico" alt="Logo" fill className="object-contain" />
         </div>
         <div className="flex flex-col">

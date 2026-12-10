@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Snowflake } from "lucide-react";
+import LogoSantaHat from "@/components/ui/LogoSantaHat";
 
 const ADMIN_INK_PATH = "M 10 35 Q 45 11, 80 35 T 150 35 T 220 35 Q 232 25, 240 35";
 
@@ -118,6 +119,7 @@ export default function AdminReveal({
       >
         {/* Promax Logo Emblem */}
         <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center drop-shadow-[0_8px_20px_rgba(56,189,248,0.22)]">
+          <LogoSantaHat size="lg" />
           <Image
             src="/Logo_without_sentence.png"
             alt="Promax Admin Portal"
