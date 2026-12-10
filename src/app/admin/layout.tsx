@@ -32,6 +32,7 @@ import RealtimeSyncEnabler from "@/components/RealtimeSyncEnabler";
 import SidebarBetaWidget from "@/components/ui/SidebarBetaWidget";
 import AdminReveal from "@/components/ui/AdminReveal";
 import SoundToggle from "@/components/ui/SoundToggle";
+import NavSnowCap from "@/components/ui/NavSnowCap";
 import { soundFx } from "@/lib/sound-effects";
 
 export default function AdminLayout({
@@ -289,7 +290,7 @@ export default function AdminLayout({
                   href={item.href}
                   onClick={() => setSidebarOpen(false)}
                   className={`
-                    group flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-bold transition-all duration-200 relative overflow-hidden
+                    group flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-bold transition-all duration-200 relative overflow-visible
                     ${
                       isActive
                         ? "bg-brand-blue text-white shadow-lg shadow-brand-blue/25"
@@ -297,6 +298,7 @@ export default function AdminLayout({
                     }
                   `}
                 >
+                  {isActive && <NavSnowCap key={`admin-snow-${item.href}`} variant="sidebar-item" />}
                   <div className="flex items-center gap-3.5">
                     <Icon
                       size={20}

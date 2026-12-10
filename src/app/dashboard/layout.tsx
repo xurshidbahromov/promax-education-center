@@ -27,6 +27,7 @@ import NotificationBell from "@/components/NotificationBell";
 import DashboardReveal from "@/components/ui/DashboardReveal";
 import StreakPill from "@/components/dashboard/StreakPill";
 import SoundToggle from "@/components/ui/SoundToggle";
+import NavSnowCap from "@/components/ui/NavSnowCap";
 import PhoneVerifyModal from "@/components/dashboard/PhoneVerifyModal";
 import { checkAndUpdateDailyStreak } from "@/lib/streak";
 import { soundFx } from "@/lib/sound-effects";
@@ -331,13 +332,14 @@ export default function DashboardLayout({
  onMouseEnter={() => prefetchTabRoute(item.href)}
  onTouchStart={() => prefetchTabRoute(item.href)}
  className={`
- flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 group relative overflow-hidden
+ flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 group relative overflow-visible
  ${isActive
  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm font-semibold"
  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white font-medium"
  }
  `}
  >
+ {isActive && <NavSnowCap key={`snow-${item.href}`} variant="sidebar-item" />}
  <item.icon size={19} strokeWidth={isActive ? 2.2 : 1.9} className={isActive ? "" : "group-active:scale-95 transition-transform"} />
  <span className="text-[14px]">{item.name}</span>
  </Link>
@@ -431,8 +433,9 @@ export default function DashboardLayout({
  >
  <nav
  aria-label="Asosiy navigatsiya"
- className="bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 px-1.5 py-1.5 rounded-[1.75rem] shadow-[0_10px_28px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.4)] w-full max-w-md pointer-events-auto safe-area-pb"
+ className="relative bg-white/75 dark:bg-slate-900/75 backdrop-blur-md backdrop-saturate-150 border border-white/70 dark:border-slate-800/80 px-1.5 py-1.5 rounded-[1.75rem] shadow-[0_10px_28px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.4)] w-full max-w-md pointer-events-auto safe-area-pb"
  >
+ <NavSnowCap variant="mobile-dock" />
  <div className="grid grid-cols-5 gap-0.5 relative">
  {mobileMenuItems.map((item) => {
  const isActive =
