@@ -60,6 +60,9 @@ function isMathExpression(str: string): boolean {
     if (words.length >= 2) return false;
     return true;
   }
+  if (/^[\-\+]?\d[\d,\.\s]*%?$/.test(t)) return true;
+  if (/^\([\s\-\+\d\.,a-zA-Z\\]+\)$/.test(t)) return true;
+  if (/^[a-zA-Z]{1,3}$/.test(t)) return true;
   if (/^[a-zA-Z](?:\([a-zA-Z0-9, ]+\))?$/.test(t)) {
     return true;
   }
@@ -132,20 +135,45 @@ export function renderRichTextWithMathToHtml(raw: string): string {
     if (isMath) {
       const finalFormula = formula.replace(new RegExp(ESC_DOLLAR, "g"), "\\$");
       try {
+        const rendered = katex.renderToString(finalFormula, {
+          displayMode,
+          throwOnError: false,
+          strict: false,
+          trust: false,
+        });
         chunks.push(
-          katex.renderToString(finalFormula, {
-            displayMode,
-            throwOnError: false,
-            strict: false,
-            trust: false,
-          })
+          displayMode
+            ? `<div class="pdf-math-display">${rendered}</div>`
+            : `<span class="pdf-math-inline">${rendered}</span>`
         );
       } catch {
         chunks.push(escapeHtml(part.replace(new RegExp(ESC_DOLLAR, "g"), "$")));
       }
     } else {
-      const restored = part.replace(new RegExp(ESC_DOLLAR, "g"), "$");
-      chunks.push(escapeHtml(restored).replace(/\n/g, "<br/>"));
+      // Also render standalone LaTeX commands (e.g. \frac{1}{2}, \sqrt{x}, x^2) without delimiters
+      const standaloneSplitRegex =
+        /(\\frac\{[^{}]*\}\{[^{}]*\}|\\sqrt(?:\[[^{}]*\])?\{[^{}]*\}|\\[a-zA-Z]+(?:\{[^{}]*\})*|\b[a-zA-Z]\^\{?[0-9a-zA-Z+\-]+\}?|\b[a-zA-Z]_\{?[0-9a-zA-Z+\-]+\}?)/g;
+      const standaloneMatchRegex =
+        /^(\\frac\{[^{}]*\}\{[^{}]*\}|\\sqrt(?:\[[^{}]*\])?\{[^{}]*\}|\\[a-zA-Z]+(?:\{[^{}]*\})*|\b[a-zA-Z]\^\{?[0-9a-zA-Z+\-]+\}?|\b[a-zA-Z]_\{?[0-9a-zA-Z+\-]+\}?)$/;
+      const subParts = part.split(standaloneSplitRegex);
+      for (const sub of subParts) {
+        if (!sub) continue;
+        if (standaloneMatchRegex.test(sub.trim()) && !/^_+$/.test(sub.trim())) {
+          try {
+            const rendered = katex.renderToString(sub.trim(), {
+              displayMode: false,
+              throwOnError: true,
+              strict: false,
+            });
+            chunks.push(`<span class="pdf-math-inline">${rendered}</span>`);
+            continue;
+          } catch {
+            // Fall back to plain text
+          }
+        }
+        const restored = sub.replace(new RegExp(ESC_DOLLAR, "g"), "$");
+        chunks.push(escapeHtml(restored).replace(/\n/g, "<br/>"));
+      }
     }
   }
 
@@ -161,7 +189,12 @@ function sanitizeFilename(title: string, suffix: string): string {
   return `${base}_${suffix}`;
 }
 
-function collectKatexStylesFromDocument(): string {
+/**
+ * Extracts loaded KaTeX CSS from the host page AND rewrites every relative
+ * `@font-face` `url(...)` to an absolute URL so fonts resolve reliably inside
+ * the isolated `about:blank` print iframe (preventing invisible FOIT glyphs!).
+ */
+function collectKatexStylesFromDocument(originUrl: string): string {
   if (typeof document === "undefined") return "";
   const cssParts: string[] = [];
 
@@ -169,12 +202,49 @@ function collectKatexStylesFromDocument(): string {
     for (const sheet of Array.from(document.styleSheets)) {
       try {
         const rules = Array.from(sheet.cssRules || []);
-        const hasKatex = rules.some((r) => r.cssText.includes(".katex"));
-        if (hasKatex) {
-          cssParts.push(rules.map((r) => r.cssText).join("\n"));
-        }
+        const hasKatex = rules.some(
+          (r) =>
+            r.cssText.includes(".katex") || r.cssText.includes("KaTeX_")
+        );
+        if (!hasKatex) continue;
+
+        const sheetBase = sheet.href || `${originUrl}/`;
+        const resolvedCss = rules
+          .map((r) => {
+            let text = r.cssText;
+            // Rewrite relative font URLs inside @font-face to absolute URLs
+            if (text.includes("url(")) {
+              text = text.replace(
+                /url\(\s*(['"]?)([^)'"]+)\1\s*\)/g,
+                (match, _quote, rawUrl: string) => {
+                  const trimmed = rawUrl.trim();
+                  if (
+                    trimmed.startsWith("data:") ||
+                    trimmed.startsWith("http://") ||
+                    trimmed.startsWith("https://")
+                  ) {
+                    return match;
+                  }
+                  try {
+                    const abs = new URL(trimmed, sheetBase).href;
+                    return `url("${abs}")`;
+                  } catch {
+                    return match;
+                  }
+                }
+              );
+            }
+            // Ensure font-display: swap so glyphs never print blank
+            if (text.startsWith("@font-face") && !text.includes("font-display")) {
+              text = text.replace(/\}$/, " font-display: swap; }");
+            }
+            return text;
+          })
+          .join("\n");
+
+        cssParts.push(resolvedCss);
       } catch {
-        // Cross-origin stylesheet — ignore safely
+        // Cross-origin stylesheet — skip safely
       }
     }
   } catch {
@@ -244,7 +314,7 @@ export function buildExamPrintHtml(
     0
   );
   const isTeacher = options.mode === "teacher";
-  const katexCss = collectKatexStylesFromDocument();
+  const katexCss = collectKatexStylesFromDocument(originUrl);
   const logoSrc = `${originUrl}/Logo_without_sentence.png`;
   const formattedDate = formatPrintDate(doc.startDate);
 
@@ -367,12 +437,17 @@ export function buildExamPrintHtml(
       `
       : "";
 
+  const katexLinkFallback = katexCss
+    ? ""
+    : `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.44/dist/katex.min.css" crossorigin="anonymous" />`;
+
   return `<!DOCTYPE html>
 <html lang="uz">
 <head>
   <meta charset="utf-8" />
+  <base href="${escapeHtml(originUrl)}/" />
   <title>${escapeHtml(doc.title)}</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.44/dist/katex.min.css" />
+  ${katexLinkFallback}
   <style>
     ${katexCss}
 
@@ -749,6 +824,24 @@ export function buildExamPrintHtml(
 
     .katex {
       font-size: 1.05em;
+      font-family: "KaTeX_Main", "Times New Roman", "Cambria Math", Georgia, serif;
+      color: #0f172a;
+    }
+
+    .katex .mathnormal {
+      font-family: "KaTeX_Math", "Times New Roman", Georgia, serif;
+    }
+
+    .pdf-math-inline {
+      display: inline-block;
+      vertical-align: baseline;
+      padding: 0 1px;
+    }
+
+    .pdf-math-display {
+      display: block;
+      margin: 6px 0;
+      text-align: center;
     }
   </style>
 </head>
@@ -826,42 +919,60 @@ export async function exportExamToPdf(
   iframeDoc.write(html);
   iframeDoc.close();
 
-  // Wait for all images & KaTeX stylesheets inside iframe (bounded to 4s)
+  // Wait for ALL stylesheets, KaTeX webfonts, and images inside iframe before printing
   await new Promise<void>((resolve) => {
     const win = iframe.contentWindow;
-    const timeout = window.setTimeout(resolve, 4000);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(safetyTimer);
+      resolve();
+    };
+    const safetyTimer = window.setTimeout(finish, 6000);
 
-    const checkImages = () => {
-      const imgs = Array.from(iframeDoc.images || []);
-      if (imgs.length === 0) {
-        window.clearTimeout(timeout);
-        window.setTimeout(resolve, 180);
-        return;
+    const waitAssets = async () => {
+      try {
+        // 1. Wait for all images
+        const imgs = Array.from(iframeDoc.images || []);
+        await Promise.all(
+          imgs.map(
+            (img) =>
+              new Promise<void>((res) => {
+                if (img.complete) return res();
+                img.addEventListener("load", () => res(), { once: true });
+                img.addEventListener("error", () => res(), { once: true });
+              })
+          )
+        );
+
+        // 2. Explicitly force-load & await KaTeX webfonts so math glyphs NEVER print invisible!
+        if (iframeDoc.fonts) {
+          await iframeDoc.fonts.ready;
+          const fontLoads = Array.from(iframeDoc.fonts).map((font) =>
+            font.load().catch(() => null)
+          );
+          await Promise.allSettled(fontLoads);
+          await iframeDoc.fonts.ready;
+        }
+      } catch {
+        // Proceed with system serif fallback if font loading throws
       }
-      let remaining = imgs.length;
-      const done = () => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          window.clearTimeout(timeout);
-          window.setTimeout(resolve, 180);
-        }
-      };
-      imgs.forEach((img) => {
-        if (img.complete) {
-          done();
-        } else {
-          img.addEventListener("load", done, { once: true });
-          img.addEventListener("error", done, { once: true });
-        }
+
+      // Give Chromium/Safari 2 paint frames to commit loaded font glyphs to layout
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          window.setTimeout(finish, 120);
+        });
       });
     };
 
     if (iframeDoc.readyState === "complete") {
-      checkImages();
+      void waitAssets();
     } else if (win) {
-      win.addEventListener("load", checkImages, { once: true });
+      win.addEventListener("load", () => void waitAssets(), { once: true });
     } else {
-      checkImages();
+      void waitAssets();
     }
   });
 
