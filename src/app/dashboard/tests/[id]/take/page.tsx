@@ -32,7 +32,8 @@ import {
   Lightbulb,
   Award,
   Printer,
-  ShieldCheck
+  ShieldCheck,
+  Calculator
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -66,6 +67,7 @@ import { TakeTestSkeleton } from "@/components/ui/Skeleton";
 import { createClient } from "@/utils/supabase/client";
 import { soundFx } from "@/lib/sound-effects";
 import TestStartReveal from "@/components/ui/TestStartReveal";
+import DesmosCalculatorPanel from "@/components/dashboard/DesmosCalculatorPanel";
 import toast from "react-hot-toast";
 
 const fallbackNationalQs: Question[] = [
@@ -278,7 +280,7 @@ export default function TakeTestPage() {
  const [submitting, setSubmitting] = useState(false);
  const [autoSaving, setAutoSaving] = useState(false);
  const [showConfirmModal, setShowConfirmModal] = useState(false);
- const [showFormulaModal, setShowFormulaModal] = useState(false);
+ const [showDesmos, setShowDesmos] = useState(false);
  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
  const [zoomScale, setZoomScale] = useState<number>(1);
 
@@ -342,20 +344,26 @@ export default function TakeTestPage() {
           setZoomScale(1);
         } else if (showCertificateModal) {
           setShowCertificateModal(false);
-        } else if (showFormulaModal) {
-          setShowFormulaModal(false);
+        } else if (showDesmos) {
+          setShowDesmos(false);
         } else if (showConfirmModal) {
           setShowConfirmModal(false);
         }
         return;
       }
 
-      // Disable question shortcuts if modals are open, results are showing, or user is typing in an input/textarea
-      if (zoomedImage || showCertificateModal || showFormulaModal || showConfirmModal || showDetailedResults || isCheckingResults || loading) {
+      // Disable question shortcuts if modals are open, results are showing, or user is typing in an input/textarea or inside Desmos
+      if (zoomedImage || showCertificateModal || showConfirmModal || showDetailedResults || isCheckingResults || loading) {
         return;
       }
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable ||
+          target.closest('[data-desmos-panel="true"]'))
+      ) {
         return;
       }
 
@@ -397,7 +405,7 @@ export default function TakeTestPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [zoomedImage, showCertificateModal, showFormulaModal, showConfirmModal, showDetailedResults, isCheckingResults, loading, questions, currentQuestionIndex, attemptId, testId]);
+  }, [zoomedImage, showCertificateModal, showDesmos, showConfirmModal, showDetailedResults, isCheckingResults, loading, questions, currentQuestionIndex, attemptId, testId]);
 
   // Anti-cheat tab switch detector for all official tests & competitions (skips practice mode)
   useEffect(() => {
@@ -1807,16 +1815,25 @@ export default function TakeTestPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  {/* SAT / Math Reference Sheet Trigger Button */}
-                  {(isInternational || test.subject?.toLowerCase().includes("matematika") || test.subject?.toLowerCase().includes("math") || test.subject?.toLowerCase().includes("sat")) && (
+                  {/* Official Desmos Calculator Trigger Button */}
+                  {(isInternational || test.subject?.toLowerCase().includes("matematika") || test.subject?.toLowerCase().includes("math") || test.subject?.toLowerCase().includes("sat") || test.subject?.toLowerCase().includes("fizika") || test.subject?.toLowerCase().includes("physics")) && (
                     <button
                       type="button"
-                      onClick={() => setShowFormulaModal(true)}
-                      className="h-9 px-2.5 sm:px-3 rounded-full bg-indigo-500/10 hover:bg-indigo-600 hover:text-white text-indigo-600 dark:text-indigo-300 border border-indigo-500/20 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95 group"
-                      title="Formulalar to'plami"
+                      data-no-sound="true"
+                      onClick={() => {
+                        if (!showDesmos) soundFx.playModalOpen();
+                        else soundFx.playTap();
+                        setShowDesmos((prev) => !prev);
+                      }}
+                      className={`h-9 px-2.5 sm:px-3 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 border ${
+                        showDesmos
+                          ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-sm"
+                          : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border-slate-200/80 dark:border-slate-700"
+                      }`}
+                      title="Desmos Graphing Calculator"
                     >
-                      <span className="font-serif italic font-black text-xs">fx</span>
-                      <span className="font-bold text-xs hidden xs:inline">Formulalar</span>
+                      <Calculator size={14} />
+                      <span className="font-bold text-xs hidden xs:inline">Desmos</span>
                     </button>
                   )}
 
@@ -2237,81 +2254,11 @@ export default function TakeTestPage() {
  </div>
  </div>
 
-  {/* ── SAT / MATH FORMULA REFERENCE SHEET MODAL ── */}
-  {showFormulaModal && (
-    <div
-      onClick={() => setShowFormulaModal(false)}
-      className="fixed inset-0 bg-slate-950/55 backdrop-blur-[3px] flex items-center justify-center z-[60] p-4"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 rounded-[28px] p-6 sm:p-7 max-w-lg w-full border border-slate-200/80 dark:border-slate-800 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto"
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="font-serif italic font-black text-sm bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 w-8 h-8 rounded-xl border border-indigo-200/60 dark:border-indigo-800/60 flex items-center justify-center">
-              fx
-            </span>
-            <div>
-              <h3 className="text-base font-bold font-fredoka text-slate-800 dark:text-slate-100 leading-tight">
-                Digital SAT & Math Formulalar
-              </h3>
-              <p className="text-[11px] text-slate-400">Rasmiy formulalar spravochnigi</p>
-            </div>
-          </div>
-          <button
-            onClick={() => setShowFormulaModal(false)}
-            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Formulas Content Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-1">
-            <span className="font-bold text-indigo-600 dark:text-indigo-400 block">Aylana (Circle):</span>
-            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{"A = πr²"}</p>
-            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{"C = 2πr = πd"}</p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-1">
-            <span className="font-bold text-indigo-600 dark:text-indigo-400 block">To'g'ri to'rtburchak:</span>
-            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{"A = l × w"}</p>
-            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{"P = 2(l + w)"}</p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-1">
-            <span className="font-bold text-indigo-600 dark:text-indigo-400 block">Uchburchak (Triangle):</span>
-            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{"A = ½ b × h"}</p>
-            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{"a² + b² = c² (Pifagor)"}</p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-1">
-            <span className="font-bold text-indigo-600 dark:text-indigo-400 block">Maxsus Uchburchaklar:</span>
-            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{"30°-60°-90°: x, x√3, 2x"}</p>
-            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300">{"45°-45°-90°: x, x, x√2"}</p>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 space-y-1 sm:col-span-2">
-            <span className="font-bold text-indigo-600 dark:text-indigo-400 block">Hajm Formulalari (Volumes):</span>
-            <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-              <div>{"V = lwh"}</div>
-              <div>{"V = πr²h"}</div>
-              <div>{"V = 4/3 πr³"}</div>
-            </div>
-          </div>
-        </div>
-
-        <button
-          onClick={() => setShowFormulaModal(false)}
-          className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-all"
-        >
-          Tushunarli (Yopish)
-        </button>
-      </div>
-    </div>
-  )}
+  {/* ── OFFICIAL DESMOS GRAPHING CALCULATOR (Desktop floating draggable / Mobile bottom drawer) ── */}
+  <DesmosCalculatorPanel
+    isOpen={showDesmos && !showDetailedResults && !isCheckingResults}
+    onClose={() => setShowDesmos(false)}
+  />
 
  {/* ── CONFIRMATION SHEET (Do'kon / Streak style) ── */}
  {showConfirmModal && (
